@@ -109,6 +109,67 @@ console.log('Clock parts at a known instant (04:30Z 3 Dec = 17:30 Auckland, 12:3
   eq('eta SIN still 3 Dec', fri.clocks.singapore.date, 3);
 })();
 
+
+console.log('Great-circle interpolation');
+(function () {
+  var AKL = T.AKL, SIN = T.SIN;
+  var start = T.interpolate(AKL, SIN, 0);
+  var end = T.interpolate(AKL, SIN, 1);
+  check('start lat', Math.abs(start.lat - AKL.lat) < 1e-9);
+  check('start lon', Math.abs(start.lon - AKL.lon) < 1e-9);
+  check('end lat', Math.abs(end.lat - SIN.lat) < 1e-9);
+  check('end lon', Math.abs(end.lon - SIN.lon) < 1e-9);
+
+  var mid = T.interpolate(AKL, SIN, 0.5);
+  check('mid lat ~ -21.47', Math.abs(mid.lat - (-21.471)) < 0.02, mid.lat);
+  check('mid lon ~ 134.85', Math.abs(mid.lon - 134.847) < 0.02, mid.lon);
+  check('mid is over Australia (not the long way)', mid.lon > 120 && mid.lon < 160, mid.lon);
+
+  var brg = T.bearing(AKL, SIN);
+  check('initial heading roughly west-northwest', brg > 270 && brg < 300, brg);
+
+  var at0900 = T.getMapState(Date.UTC(2026, 11, 3, 9, 0, 0));
+  check('09:00Z estimated', at0900.source === 'estimated');
+  check('09:00Z airborne', at0900.phase === 'airborne_out');
+  check('09:00Z central Australia', at0900.where === 'over central Australia', at0900.where);
+  check('09:00Z lat ~ -24.11', Math.abs(at0900.lat - (-24.11)) < 0.05, at0900.lat);
+  check('09:00Z lon ~ 139.37', Math.abs(at0900.lon - 139.37) < 0.05, at0900.lon);
+  check('09:00Z heading westish', at0900.heading > 270 && at0900.heading < 330, at0900.heading);
+  var xy = T.project(at0900.lat, at0900.lon);
+  check('09:00Z on map', xy.x > 700 && xy.x < 950 && xy.y > 480 && xy.y < 650, JSON.stringify(xy));
+
+  var before = T.getMapState(Date.UTC(2026, 11, 3, 3, 0, 0));
+  eq('before takeoff phase', before.phase, 'at_akl');
+  eq('before where', before.where, 'in Auckland');
+  check('before at AKL', Math.abs(before.lat - AKL.lat) < 1e-6);
+
+  var landed = T.getMapState(Date.UTC(2026, 11, 3, 15, 0, 0));
+  eq('after eta phase', landed.phase, 'at_sin');
+  eq('after eta where', landed.where, 'in Singapore');
+  eq('after eta label', landed.label, 'Landed in Singapore');
+  check('after eta at SIN', Math.abs(landed.lat - SIN.lat) < 1e-6);
+
+  var live = T.getMapState(Date.UTC(2026, 11, 3, 9, 0, 0), {
+    lat: -21.02, lon: 147.30, heading: 281, seenAt: Date.UTC(2026, 11, 3, 8, 50, 0)
+  });
+  eq('fresh live source', live.source, 'live');
+  eq('fresh live label', live.label, 'Live position');
+  check('fresh live coords', Math.abs(live.lat - (-21.02)) < 1e-6 && Math.abs(live.lon - 147.30) < 1e-6);
+
+  var stale = T.getMapState(Date.UTC(2026, 11, 3, 9, 0, 0), {
+    lat: -21.02, lon: 147.30, heading: 281, seenAt: Date.UTC(2026, 11, 3, 8, 0, 0)
+  });
+  eq('stale live falls back', stale.source, 'estimated');
+
+  var homeward = T.getMapState(Date.UTC(2026, 11, 22, 18, 0, 0));
+  eq('return airborne', homeward.phase, 'airborne_home');
+  check('return heading generally southeast/east of SIN', homeward.lon > 103 && homeward.lon < 175, homeward.lon);
+
+  var back = T.getMapState(Date.UTC(2026, 11, 23, 1, 0, 0));
+  eq('home at AKL', back.phase, 'at_akl');
+  check('home coords', Math.abs(back.lat - AKL.lat) < 1e-6);
+})();
+
 console.log('');
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

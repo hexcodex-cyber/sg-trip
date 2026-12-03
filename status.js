@@ -23,6 +23,12 @@
   var STAY_END_SG   = { y: 2026, m: 12, d: 22 };
   var STAY_DAYS = 20;
 
+  var AKL = { lat: -37.0082, lon: 174.7917, name: 'Auckland' };
+  var SIN = { lat: 1.3502, lon: 103.9940, name: 'Singapore' };
+
+  /* View box for the AKL–SIN corridor map (degrees / SVG units). */
+  var MAP = { west: 96, east: 180, south: -48, north: 12, width: 1600, height: 920 };
+
   var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -62,7 +68,6 @@
     return t.clock + ' ' + t.ampm;
   }
 
-  /* Friendly duration: "4 hours 12 minutes", "18 days 8 hours", "28 minutes" */
   function formatDuration(ms) {
     if (ms < 0) ms = 0;
     var totalMin = Math.floor(ms / 60000);
@@ -127,6 +132,151 @@
     if (n < 0) return 0;
     if (n > 1) return 1;
     return n;
+  }
+
+  function toRad(d) { return d * Math.PI / 180; }
+  function toDeg(d) { return d * 180 / Math.PI; }
+
+  /* Great-circle interpolation (fraction f from 0 at a to 1 at b). */
+  function interpolate(a, b, f) {
+    if (f <= 0) return { lat: a.lat, lon: a.lon };
+    if (f >= 1) return { lat: b.lat, lon: b.lon };
+    var lat1 = toRad(a.lat), lon1 = toRad(a.lon);
+    var lat2 = toRad(b.lat), lon2 = toRad(b.lon);
+    var sinDLat = Math.sin((lat1 - lat2) / 2);
+    var sinDLon = Math.sin((lon1 - lon2) / 2);
+    var d = 2 * Math.asin(Math.sqrt(sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLon * sinDLon));
+    if (d < 1e-9) return { lat: a.lat, lon: a.lon };
+    var sinD = Math.sin(d);
+    var A = Math.sin((1 - f) * d) / sinD;
+    var B = Math.sin(f * d) / sinD;
+    var x = A * Math.cos(lat1) * Math.cos(lon1) + B * Math.cos(lat2) * Math.cos(lon2);
+    var y = A * Math.cos(lat1) * Math.sin(lon1) + B * Math.cos(lat2) * Math.sin(lon2);
+    var z = A * Math.sin(lat1) + B * Math.sin(lat2);
+    return {
+      lat: toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))),
+      lon: toDeg(Math.atan2(y, x))
+    };
+  }
+
+  function bearing(a, b) {
+    var lat1 = toRad(a.lat), lon1 = toRad(a.lon);
+    var lat2 = toRad(b.lat), lon2 = toRad(b.lon);
+    var y = Math.sin(lon2 - lon1) * Math.cos(lat2);
+    var x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(lon2 - lon1);
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+  }
+
+  function project(lat, lon) {
+    return {
+      x: (lon - MAP.west) / (MAP.east - MAP.west) * MAP.width,
+      y: (MAP.north - lat) / (MAP.north - MAP.south) * MAP.height
+    };
+  }
+
+  function routePoints(from, to, n) {
+    var pts = [];
+    var i;
+    if (!n) n = 48;
+    for (i = 0; i <= n; i++) {
+      pts.push(interpolate(from, to, i / n));
+    }
+    return pts;
+  }
+
+  function describeWhere(lat, lon, phase) {
+    if (phase === 'at_akl') return 'in Auckland';
+    if (phase === 'at_sin') return 'in Singapore';
+    if (lon >= 166) return 'over New Zealand';
+    if (lon >= 152) return 'over the Tasman Sea';
+    if (lon >= 140) return 'over eastern Australia';
+    if (lon >= 128) return 'over central Australia';
+    if (lon >= 121 && lat < -15) return 'over northern Australia';
+    if (lon >= 112) return 'between Australia and Indonesia';
+    if (lon >= 106) return 'over Indonesia';
+    return 'near Singapore';
+  }
+
+  function headingAlong(from, to, f) {
+    var here = interpolate(from, to, f);
+    var ahead = interpolate(from, to, f + 0.002 < 1 ? f + 0.002 : 1);
+    if (here.lat === ahead.lat && here.lon === ahead.lon) {
+      return bearing(from, to);
+    }
+    return bearing(here, ahead);
+  }
+
+  /* liveFix, if present, is { lat, lon, heading, seenAt } from an ADS-B source. */
+  function getMapState(now, liveFix) {
+    if (typeof now !== 'number') now = getNow();
+    var from = AKL;
+    var to = SIN;
+    var start = TAKEOFF;
+    var end = ETA;
+    var phase = 'airborne_out';
+    var fraction = 0;
+
+    if (now < TAKEOFF) {
+      phase = 'at_akl';
+      fraction = 0;
+    } else if (now < ETA) {
+      phase = 'airborne_out';
+      fraction = clamp01((now - TAKEOFF) / (ETA - TAKEOFF));
+    } else if (now < RET_DEP) {
+      phase = 'at_sin';
+      fraction = 1;
+    } else if (now < RET_ARR) {
+      phase = 'airborne_home';
+      from = SIN;
+      to = AKL;
+      start = RET_DEP;
+      end = RET_ARR;
+      fraction = clamp01((now - RET_DEP) / (RET_ARR - RET_DEP));
+    } else {
+      phase = 'at_akl';
+      from = SIN;
+      to = AKL;
+      fraction = 1;
+    }
+
+    var estimated = interpolate(from, to, fraction);
+    var hdg = (phase === 'at_akl' || phase === 'at_sin') ? headingAlong(from, to, fraction) : headingAlong(from, to, fraction);
+    var pos = { lat: estimated.lat, lon: estimated.lon };
+    var source = 'estimated';
+    var liveUsed = false;
+    var airborne = (phase === 'airborne_out' || phase === 'airborne_home');
+    var maxAge = 20 * 60 * 1000;
+    if (airborne && liveFix && typeof liveFix.lat === 'number' && typeof liveFix.lon === 'number') {
+      var age = (typeof liveFix.seenAt === 'number') ? (now - liveFix.seenAt) : 0;
+      if (age <= maxAge && liveFix.lat >= -90 && liveFix.lat <= 90) {
+        pos = { lat: liveFix.lat, lon: liveFix.lon };
+        if (typeof liveFix.heading === 'number') hdg = liveFix.heading;
+        source = 'live';
+        liveUsed = true;
+      }
+    }
+
+    var where = describeWhere(pos.lat, pos.lon, (phase === 'at_akl' || phase === 'at_sin') ? phase : '');
+    var label = liveUsed ? 'Live position' : 'Estimated position';
+    if (phase === 'at_sin') label = 'Landed in Singapore';
+    if (phase === 'at_akl' && now >= RET_ARR) label = 'Back in Auckland';
+    if (phase === 'at_akl' && now < TAKEOFF) label = 'Still in Auckland';
+
+    var xy = project(pos.lat, pos.lon);
+    return {
+      phase: phase,
+      fraction: fraction,
+      lat: pos.lat,
+      lon: pos.lon,
+      heading: hdg,
+      source: source,
+      label: label,
+      where: where,
+      x: xy.x,
+      y: xy.y,
+      from: from,
+      to: to
+    };
   }
 
   function getStatus(now) {
@@ -223,6 +373,7 @@
       outbound: outbound,
       home: home,
       stay: stay,
+      map: getMapState(now),
       clocks: {
         auckland: partsInOffset(now, NZDT),
         singapore: partsInOffset(now, SGT)
@@ -241,6 +392,9 @@
     RET_DEP: RET_DEP,
     RET_ARR: RET_ARR,
     STAY_DAYS: STAY_DAYS,
+    AKL: AKL,
+    SIN: SIN,
+    MAP: MAP,
     pad2: pad2,
     partsInOffset: partsInOffset,
     formatTime12: formatTime12,
@@ -249,7 +403,13 @@
     formatDuration: formatDuration,
     stayDayNumber: stayDayNumber,
     getNow: getNow,
-    getStatus: getStatus
+    getStatus: getStatus,
+    getMapState: getMapState,
+    interpolate: interpolate,
+    bearing: bearing,
+    project: project,
+    routePoints: routePoints,
+    describeWhere: describeWhere
   };
 
   root.TripStatus = api;
