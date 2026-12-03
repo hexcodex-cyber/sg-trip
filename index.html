@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="180">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Live flight status for a family trip between Auckland and Singapore.">
+  <title>Singapore Trip — Flight Status</title>
+  <style type="text/css">
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+    body {
+      background: #1c1324;
+      background: -webkit-linear-gradient(top, #2c1a2a 0%, #141018 55%, #101018 100%);
+      background: linear-gradient(to bottom, #2c1a2a 0%, #141018 55%, #101018 100%);
+      color: #f7f0e4;
+      font-family: Georgia, "Palatino Linotype", Palatino, "Times New Roman", serif;
+      font-size: 22px;
+      line-height: 1.35;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    .page {
+      -webkit-box-sizing: border-box;
+      -moz-box-sizing: border-box;
+      box-sizing: border-box;
+      min-height: 100%;
+      padding: 28px 48px 24px 48px;
+    }
+    .top {
+      overflow: hidden;
+      margin-bottom: 18px;
+      border-bottom: 2px solid #f0c75e;
+      padding-bottom: 14px;
+    }
+    .brand {
+      float: left;
+    }
+    .kicker {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #f0c75e;
+    }
+    h1 {
+      margin: 4px 0 0 0;
+      font-size: 42px;
+      font-weight: normal;
+      letter-spacing: 0.02em;
+      color: #fff8ec;
+    }
+    .share {
+      float: right;
+      text-align: right;
+    }
+    .share img {
+      display: inline-block;
+      width: 108px;
+      height: 108px;
+      vertical-align: middle;
+      background: #f7f0e4;
+      border: 0;
+    }
+    .url-block {
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 14px;
+      text-align: right;
+    }
+    .url-label {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #c9b8a0;
+      margin: 0 0 4px 0;
+    }
+    .url {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 20px;
+      color: #fff8ec;
+      margin: 0;
+    }
+    .clocks {
+      text-align: center;
+      font-size: 0;
+      margin: 8px 0 10px 0;
+    }
+    .clock {
+      display: inline-block;
+      width: 46%;
+      vertical-align: top;
+      text-align: center;
+      font-size: 22px;
+    }
+    .clock-city {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #f0c75e;
+      margin: 0 0 2px 0;
+    }
+    .clock-time {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 92px;
+      line-height: 1;
+      font-weight: bold;
+      color: #fff8ec;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .clock-ampm {
+      font-size: 32px;
+      font-weight: normal;
+      letter-spacing: 0.04em;
+      color: #f0c75e;
+    }
+    .clock-date {
+      margin: 8px 0 0 0;
+      font-size: 22px;
+      color: #e8dcc8;
+    }
+    .clock-zone {
+      margin: 2px 0 0 0;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 16px;
+      color: #c9b8a0;
+    }
+    .divider {
+      display: inline-block;
+      width: 2%;
+      height: 120px;
+      vertical-align: middle;
+      border-left: 1px solid #5a4460;
+      margin: 20px 0;
+    }
+    .status-card {
+      text-align: center;
+      margin: 6px 0 8px 0;
+      padding: 12px 20px 16px 20px;
+      background: #24182e;
+      background: rgba(36, 24, 46, 0.72);
+      border: 1px solid #4a3554;
+    }
+    .flight-kicker {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #e8a86a;
+      margin: 0 0 4px 0;
+    }
+    .headline {
+      font-size: 64px;
+      line-height: 1.05;
+      margin: 0 0 8px 0;
+      color: #fff8ec;
+      font-weight: normal;
+    }
+    .detail {
+      margin: 0 auto;
+      max-width: 1100px;
+      font-size: 24px;
+      color: #e8dcc8;
+    }
+    .progress-wrap {
+      margin: 18px auto 8px auto;
+      max-width: 980px;
+      text-align: left;
+    }
+    .bar-labels {
+      overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #c9b8a0;
+      margin-bottom: 6px;
+    }
+    .bar-from { float: left; }
+    .bar-to { float: right; }
+    .bar {
+      height: 22px;
+      background: #3a2a44;
+      border: 1px solid #6a5070;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0;
+      background: #f0c75e;
+      background: -webkit-linear-gradient(left, #e89a6a 0%, #f0c75e 100%);
+      background: linear-gradient(to right, #e89a6a 0%, #f0c75e 100%);
+    }
+    .remaining {
+      margin: 10px 0 0 0;
+      font-size: 28px;
+      color: #f0c75e;
+      text-align: center;
+    }
+    .lower {
+      overflow: hidden;
+      margin-top: 16px;
+    }
+    .panel {
+      -webkit-box-sizing: border-box;
+      -moz-box-sizing: border-box;
+      box-sizing: border-box;
+      float: left;
+      width: 48%;
+      padding: 14px 22px 16px 22px;
+      background: #24182e;
+      background: rgba(36, 24, 46, 0.72);
+      border: 1px solid #4a3554;
+    }
+    .panel-right {
+      float: right;
+    }
+    .panel h2 {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #f0c75e;
+      margin: 0 0 6px 0;
+      font-weight: normal;
+    }
+    .panel-title {
+      font-size: 32px;
+      margin: 0 0 6px 0;
+      color: #fff8ec;
+    }
+    .panel p {
+      margin: 0;
+      font-size: 20px;
+      color: #e8dcc8;
+    }
+    .panel .bar {
+      height: 12px;
+      margin-top: 12px;
+    }
+    .foot {
+      overflow: hidden;
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px solid #5a4460;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 16px;
+      color: #c9b8a0;
+    }
+    .foot-links {
+      float: left;
+    }
+    .foot-note {
+      float: right;
+    }
+    a {
+      color: #f0c75e;
+      text-decoration: none;
+      border-bottom: 1px solid #f0c75e;
+    }
+    a:focus, a:hover {
+      color: #fff8ec;
+      background: #4a3050;
+      outline: 3px solid #f0c75e;
+    }
+    .hidden { display: none; }
+    .noscript {
+      text-align: center;
+      color: #f0c75e;
+      font-size: 24px;
+      padding: 20px;
+    }
+
+    @media screen and (max-width: 1100px) {
+      .page { padding: 20px 24px; }
+      .clock-time { font-size: 72px; }
+      .headline { font-size: 48px; }
+    }
+    @media screen and (max-width: 800px) {
+      .page { padding: 16px; }
+      .brand, .share, .clock, .panel, .foot-links, .foot-note, .url-block {
+        float: none;
+        display: block;
+        width: auto;
+        text-align: center;
+      }
+      .share { margin-top: 12px; }
+      .url-block { margin: 0 0 10px 0; }
+      .divider { display: none; }
+      .clock { width: 100%; margin-bottom: 16px; }
+      .clock-time { font-size: 64px; }
+      .headline { font-size: 40px; }
+      .panel { margin-bottom: 12px; }
+      .panel-right { float: none; }
+      h1 { font-size: 32px; }
+      .share img { width: 96px; height: 96px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="top">
+      <div class="brand">
+        <p class="kicker">Family trip</p>
+        <h1>Singapore</h1>
+      </div>
+      <div class="share">
+        <div class="url-block">
+          <p class="url-label">Open on the TV</p>
+          <p class="url">hexcodex-cyber.github.io/sg-trip</p>
+        </div>
+        <img src="qr.png" width="108" height="108" alt="QR code for this page">
+      </div>
+    </div>
+
+    <div class="clocks">
+      <div class="clock">
+        <p class="clock-city">Auckland</p>
+        <p class="clock-time" id="nz-time">--:--<span class="clock-ampm" id="nz-ampm"></span></p>
+        <p class="clock-date" id="nz-date"></p>
+        <p class="clock-zone">NZDT · UTC+13</p>
+      </div>
+      <span class="divider"></span>
+      <div class="clock">
+        <p class="clock-city">Singapore</p>
+        <p class="clock-time" id="sg-time">--:--<span class="clock-ampm" id="sg-ampm"></span></p>
+        <p class="clock-date" id="sg-date"></p>
+        <p class="clock-zone">SGT · UTC+8</p>
+      </div>
+    </div>
+
+    <noscript>
+      <p class="noscript">This page needs JavaScript for live clocks and status. Outbound NZ 280 left Auckland at 5:30 pm Thursday 3 December (NZDT) and is due in Singapore around 10:51 pm (SGT). Return SQ 285 leaves Singapore 10:35 pm Tuesday 22 December and lands Auckland 1:25 pm Wednesday 23 December.</p>
+    </noscript>
+
+    <div class="status-card" id="outbound-card">
+      <p class="flight-kicker" id="out-kicker">Outbound · NZ 280 · Boeing 787-9</p>
+      <h2 class="headline" id="out-headline">Flight status</h2>
+      <p class="detail" id="out-detail"></p>
+      <div class="progress-wrap hidden" id="out-progress-wrap">
+        <div class="bar-labels">
+          <span class="bar-from">Auckland</span>
+          <span class="bar-to">Singapore</span>
+        </div>
+        <div class="bar"><div class="bar-fill" id="out-fill"></div></div>
+        <p class="remaining" id="out-remaining"></p>
+      </div>
+    </div>
+
+    <div class="lower">
+      <div class="panel">
+        <h2>In Singapore</h2>
+        <p class="panel-title" id="stay-title">Twenty days in Singapore</p>
+        <p id="stay-detail">3 to 22 December 2026.</p>
+      </div>
+      <div class="panel panel-right">
+        <h2 id="home-kicker">Return · SQ 285</h2>
+        <p class="panel-title" id="home-title">Coming home</p>
+        <p id="home-detail"></p>
+        <div class="progress-wrap hidden" id="home-progress-wrap" style="margin: 0;">
+          <div class="bar"><div class="bar-fill" id="home-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div class="foot-links">
+        Live tracking:
+        <a href="https://www.flightaware.com/live/flight/SIA4280/history/20261203/0415Z/NZAA/WSSS">Outbound NZ 280 / SQ 4280</a>
+        ·
+        <a href="https://www.flightaware.com/live/flight/SIA285">Return SQ 285</a>
+      </div>
+      <div class="foot-note" id="updated">Updates itself every few minutes.</div>
+    </div>
+  </div>
+
+  <script src="status.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      function el(id) {
+        return document.getElementById(id);
+      }
+
+      function setText(id, text) {
+        var node = el(id);
+        if (node) node.innerHTML = text;
+      }
+
+      function show(id, visible) {
+        var node = el(id);
+        if (!node) return;
+        var classes = node.className.replace(/(^| )hidden( |$)/g, ' ');
+        if (!visible) classes += ' hidden';
+        node.className = classes.replace(/  +/g, ' ').replace(/^ | $/g, '');
+      }
+
+      function renderClock(prefix, parts) {
+        var t = TripStatus.formatTime12(parts.hours, parts.minutes, parts.seconds, true);
+        setText(prefix + '-time', t.clock + '<span class="clock-ampm"> ' + t.ampm + '</span>');
+        setText(prefix + '-date', TripStatus.formatDateLong(parts));
+      }
+
+      function pct(progress) {
+        return Math.round(progress * 1000) / 10 + '%';
+      }
+
+      function tick() {
+        if (!window.TripStatus) return;
+        var status = TripStatus.getStatus();
+        renderClock('nz', status.clocks.auckland);
+        renderClock('sg', status.clocks.singapore);
+
+        var out = status.outbound;
+        setText('out-headline', out.headline);
+        setText('out-detail', out.detail);
+        show('out-progress-wrap', out.showProgress);
+        if (out.showProgress) {
+          var fill = el('out-fill');
+          if (fill) fill.style.width = pct(out.progress);
+          setText('out-remaining', out.remainingLabel);
+        }
+
+        var stay = status.stay;
+        if (stay.phase === 'there') {
+          setText('stay-title', stay.label);
+          setText('stay-detail', 'From 3 to 22 December.');
+        } else if (stay.phase === 'upcoming') {
+          setText('stay-title', 'Twenty days in Singapore');
+          setText('stay-detail', stay.label);
+        } else {
+          setText('stay-title', stay.label);
+          setText('stay-detail', '');
+        }
+
+        var home = status.home;
+        setText('home-title', home.headline);
+        setText('home-detail', home.detail);
+        show('home-progress-wrap', home.showProgress);
+        if (home.showProgress) {
+          var hfill = el('home-fill');
+          if (hfill) hfill.style.width = pct(home.progress);
+        }
+
+        var nowParts = TripStatus.partsInOffset(status.now, TripStatus.NZDT);
+        var t = TripStatus.formatTime12(nowParts.hours, nowParts.minutes, nowParts.seconds, false);
+        setText('updated', 'Clocks update every second · page refreshes every 3 minutes · Auckland time now ' + t.clock + ' ' + t.ampm);
+      }
+
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>
