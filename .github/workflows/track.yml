@@ -1,0 +1,66 @@
+name: Update flight track and deploy
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Stage site files
+        run: |
+          mkdir -p _site
+          cp index.html status.js map.js qr.png _site/
+          touch _site/.nojekyll
+
+      - name: Fetch the previous track (so landed legs stay final)
+        run: curl -fsS --max-time 20 "https://hexcodex-cyber.github.io/sg-trip/track.json" -o prev-track.json || echo '{}' > prev-track.json
+
+      - name: Fetch latest real track
+        id: fetch
+        run: python3 tools/fetch_track.py --prev prev-track.json --out _site/track.json
+
+      - name: Keep previous data if nothing new
+        run: |
+          if [ ! -s _site/track.json ] && [ -s prev-track.json ]; then cp prev-track.json _site/track.json; fi
+
+      - name: Decide whether to deploy
+        id: gate
+        run: |
+          # Always deploy for pushes and manual runs; for the 5-minute cron only when data changed.
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ steps.fetch.outputs.changed }}" = "true" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "No new data (idle, landed, or sources unreachable); skipping deploy."
+          fi
+
+      - uses: actions/configure-pages@v6
+        if: steps.gate.outputs.deploy == 'true'
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.gate.outputs.deploy == 'true'
+        with:
+          path: _site
+
+      - id: deployment
+        if: steps.gate.outputs.deploy == 'true'
+        uses: actions/deploy-pages@v5

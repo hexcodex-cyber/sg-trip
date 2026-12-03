@@ -13,7 +13,7 @@
   var LEFT_GATE = Date.UTC(2026, 11, 3, 4, 14, 0);  /* 17:14 NZDT */
   var TAKEOFF   = Date.UTC(2026, 11, 3, 4, 30, 0);  /* 17:30 NZDT = 04:30Z */
   var SCHED_ARR = Date.UTC(2026, 11, 3, 14, 40, 0); /* 22:40 SGT */
-  var ETA       = Date.UTC(2026, 11, 3, 14, 51, 0); /* 22:51 SGT = 14:51Z */
+  var ETA       = Date.UTC(2026, 11, 3, 14, 16, 0); /* wheels-down est. 22:16 SGT = 14:16Z (FlightAware, 3 Dec 22:30 NZDT) */
 
   /* Return SQ 285 */
   var RET_DEP = Date.UTC(2026, 11, 22, 14, 35, 0);  /* 22:35 SGT */
@@ -23,11 +23,22 @@
   var STAY_END_SG   = { y: 2026, m: 12, d: 22 };
   var STAY_DAYS = 20;
 
-  var AKL = { lat: -37.0082, lon: 174.7917, name: 'Auckland' };
-  var SIN = { lat: 1.3502, lon: 103.9940, name: 'Singapore' };
+  var AKL = { lat: -37.008, lon: 174.792, name: 'Auckland' };
+  var SIN = { lat: 1.364, lon: 103.991, name: 'Singapore' };
 
-  /* View box for the AKL–SIN corridor map (degrees / SVG units). */
-  var MAP = { west: 96, east: 180, south: -48, north: 12, width: 1600, height: 920 };
+  /* Web Mercator view of the AKL–SIN corridor. MUST match tools/make_map.py. */
+  var MAP = { west: 96, east: 180, south: -45, north: 8, width: 1600, height: 1114.8 };
+
+  /* Filed route AKL -> SIN waypoints with known coordinates (FlightAware flight plan:
+     16S140E ... MKS ... 0143S11122E ... Changi). Used only for the dashed planned path. */
+  var PLAN_OUT = [
+    { lat: -16.0, lon: 140.0 },
+    { lat: -5.062, lon: 119.554 },
+    { lat: -1.717, lon: 111.367 }
+  ];
+
+  /* Latest data from track.json (server-side fetched real track), if any. */
+  var live = { out: null, ret: null, generated: 0 };
 
   var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -167,10 +178,15 @@
     return (toDeg(Math.atan2(y, x)) + 360) % 360;
   }
 
+  function mercY(lat) {
+    return Math.log(Math.tan(Math.PI / 4 + toRad(lat) / 2));
+  }
+
   function project(lat, lon) {
+    var yN = mercY(MAP.north), yS = mercY(MAP.south);
     return {
       x: (lon - MAP.west) / (MAP.east - MAP.west) * MAP.width,
-      y: (MAP.north - lat) / (MAP.north - MAP.south) * MAP.height
+      y: (yN - mercY(lat)) / (yN - yS) * MAP.height
     };
   }
 
@@ -187,13 +203,14 @@
   function describeWhere(lat, lon, phase) {
     if (phase === 'at_akl') return 'in Auckland';
     if (phase === 'at_sin') return 'in Singapore';
-    if (lon >= 166) return 'over New Zealand';
+    if (lon >= 166) return 'near New Zealand';
     if (lon >= 152) return 'over the Tasman Sea';
-    if (lon >= 140) return 'over eastern Australia';
-    if (lon >= 128) return 'over central Australia';
-    if (lon >= 121 && lat < -15) return 'over northern Australia';
-    if (lon >= 112) return 'between Australia and Indonesia';
-    if (lon >= 106) return 'over Indonesia';
+    if (lon >= 141 && lat > -22) return 'over Cape York';
+    if (lon >= 138 && lat > -20) return 'over the Gulf of Carpentaria';
+    if (lon >= 129 && lat < -12) return 'over Australia';
+    if (lon >= 122 && lat > -12) return 'over the Timor and Banda Seas';
+    if (lon >= 112) return 'over Indonesia';
+    if (lon >= 106) return 'near Singapore';
     return 'near Singapore';
   }
 
@@ -206,81 +223,182 @@
     return bearing(here, ahead);
   }
 
-  /* liveFix, if present, is { lat, lon, heading, seenAt } from an ADS-B source. */
-  function getMapState(now, liveFix) {
-    if (typeof now !== 'number') now = getNow();
-    var from = AKL;
-    var to = SIN;
-    var start = TAKEOFF;
-    var end = ETA;
-    var phase = 'airborne_out';
-    var fraction = 0;
+  /* ---- live data (track.json) ---------------------------------------- */
 
-    if (now < TAKEOFF) {
-      phase = 'at_akl';
-      fraction = 0;
-    } else if (now < ETA) {
-      phase = 'airborne_out';
-      fraction = clamp01((now - TAKEOFF) / (ETA - TAKEOFF));
-    } else if (now < RET_DEP) {
-      phase = 'at_sin';
-      fraction = 1;
-    } else if (now < RET_ARR) {
-      phase = 'airborne_home';
-      from = SIN;
-      to = AKL;
-      start = RET_DEP;
-      end = RET_ARR;
-      fraction = clamp01((now - RET_DEP) / (RET_ARR - RET_DEP));
-    } else {
-      phase = 'at_akl';
-      from = SIN;
-      to = AKL;
-      fraction = 1;
+  function setTrack(data) {
+    live = { out: null, ret: null, generated: 0 };
+    if (data && data.legs) {
+      live.out = data.legs.out || null;
+      live.ret = data.legs.ret || null;
+      live.generated = (data.generated || 0) * 1000;
     }
+  }
 
-    var estimated = interpolate(from, to, fraction);
-    var hdg = (phase === 'at_akl' || phase === 'at_sin') ? headingAlong(from, to, fraction) : headingAlong(from, to, fraction);
-    var pos = { lat: estimated.lat, lon: estimated.lon };
-    var source = 'estimated';
-    var liveUsed = false;
-    var airborne = (phase === 'airborne_out' || phase === 'airborne_home');
-    var maxAge = 20 * 60 * 1000;
-    if (airborne && liveFix && typeof liveFix.lat === 'number' && typeof liveFix.lon === 'number') {
-      var age = (typeof liveFix.seenAt === 'number') ? (now - liveFix.seenAt) : 0;
-      if (age <= maxAge && liveFix.lat >= -90 && liveFix.lat <= 90) {
-        pos = { lat: liveFix.lat, lon: liveFix.lon };
-        if (typeof liveFix.heading === 'number') hdg = liveFix.heading;
-        source = 'live';
-        liveUsed = true;
+  function legTimes(leg) {
+    var t = (leg && leg.times) ? leg.times : {};
+    return {
+      takeoff: t.takeoff ? t.takeoff * 1000 : 0,
+      landing: t.landing ? t.landing * 1000 : 0,
+      landingActual: t.landingActual ? t.landingActual * 1000 : 0
+    };
+  }
+
+  /* Effective key times: real values from track.json when known, otherwise the schedule. */
+  function effective() {
+    var o = legTimes(live.out);
+    var r = legTimes(live.ret);
+    return {
+      takeoff: o.takeoff || TAKEOFF,
+      eta: o.landing || ETA,
+      retDep: r.takeoff || RET_DEP,
+      retArr: r.landing || RET_ARR
+    };
+  }
+
+  function lastFixTs(leg) {
+    return (leg && leg.lastFix && leg.lastFix.ts) ? leg.lastFix.ts * 1000 : 0;
+  }
+
+  var FRESH_MS = 30 * 60 * 1000;
+
+  function isLegLanded(leg, now, eta) {
+    if (leg && leg.status === 'landed') return true;
+    if (leg && leg.status === 'airborne' && now - lastFixTs(leg) <= FRESH_MS && now < eta + FRESH_MS) {
+      return false; /* still reported in the air: do not flip early */
+    }
+    return now >= eta;
+  }
+
+  function legPoints(leg) {
+    var pts = [];
+    var i, p;
+    var tr = (leg && leg.track) ? leg.track : [];
+    for (i = 0; i < tr.length; i++) {
+      p = tr[i];
+      pts.push({ lat: p[0], lon: p[1], ts: p[2] });
+    }
+    return pts;
+  }
+
+  /* Dashed planned path from a position to the destination. */
+  function remainingPath(legKey, pos, to) {
+    var chain = [pos];
+    var i, w;
+    if (legKey === 'out') {
+      for (i = 0; i < PLAN_OUT.length; i++) {
+        w = PLAN_OUT[i];
+        if (w.lon < pos.lon - 0.3) chain.push(w);
       }
     }
+    chain.push(to);
+    var out = [];
+    var k, seg;
+    for (k = 0; k < chain.length - 1; k++) {
+      seg = routePoints(chain[k], chain[k + 1], 10);
+      if (k > 0) seg.shift();
+      out = out.concat(seg);
+    }
+    return out;
+  }
 
-    var where = describeWhere(pos.lat, pos.lon, (phase === 'at_akl' || phase === 'at_sin') ? phase : '');
-    var label = liveUsed ? 'Live position' : 'Estimated position';
-    if (phase === 'at_sin') label = 'Landed in Singapore';
-    if (phase === 'at_akl' && now >= RET_ARR) label = 'Back in Auckland';
-    if (phase === 'at_akl' && now < TAKEOFF) label = 'Still in Auckland';
+  /* Map state: real flown track + latest fix when track.json has them,
+     otherwise an estimated great-circle position (clearly labelled). */
+  function getMapState(now, liveFix) {
+    if (typeof now !== 'number') now = getNow();
+    var E = effective();
+    var legKey = (now >= RET_DEP - 3 * 3600000) ? 'ret' : 'out';
+    var leg = live[legKey];
+    var from = legKey === 'out' ? AKL : SIN;
+    var to = legKey === 'out' ? SIN : AKL;
+    var start = legKey === 'out' ? E.takeoff : E.retDep;
+    var end = legKey === 'out' ? E.eta : E.retArr;
+    var landed, airborne, phase;
+
+    if (legKey === 'out') {
+      landed = isLegLanded(live.out, now, end);
+      airborne = !landed && now >= start;
+    } else {
+      landed = isLegLanded(live.ret, now, end);
+      airborne = !landed && now >= start;
+    }
+    if (landed) phase = (legKey === 'out') ? 'at_sin' : 'at_akl';
+    else if (airborne) phase = (legKey === 'out') ? 'airborne_out' : 'airborne_home';
+    else phase = (legKey === 'out') ? 'at_akl' : 'at_sin';
+
+    var fraction = landed ? 1 : (airborne ? clamp01((now - start) / (end - start)) : 0);
+    var pts = legPoints(leg);
+    var haveTrack = pts.length > 1;
+    var estimated = interpolate(from, to, fraction);
+    var pos = { lat: estimated.lat, lon: estimated.lon };
+    var hdg = headingAlong(from, to, fraction);
+    var source = 'estimated';
+    var fixTs = 0;
+    var track = [];
+    var remaining = [];
+
+    if (haveTrack && (airborne || landed)) {
+      var last = pts[pts.length - 1];
+      track = pts;
+      fixTs = lastFixTs(leg);
+      source = 'live';
+      if (landed) {
+        pos = { lat: to.lat, lon: to.lon };
+        track = pts.concat([{ lat: to.lat, lon: to.lon, ts: 0 }]);
+        if (leg && typeof leg.heading === 'number') hdg = leg.heading;
+        else hdg = bearing(pts[pts.length - 2], last);
+        remaining = [];
+      } else {
+        pos = { lat: last.lat, lon: last.lon };
+        hdg = (leg && typeof leg.heading === 'number') ? leg.heading : bearing(pts[pts.length - 2], last);
+        remaining = remainingPath(legKey, pos, to);
+      }
+    } else if (!landed) {
+      remaining = remainingPath(legKey, pos, to);
+    }
+
+    var where = describeWhere(pos.lat, pos.lon, landed ? phase : (airborne ? '' : phase));
+    var label;
+    var stale = false;
+    if (landed) {
+      label = (legKey === 'out') ? 'Landed in Singapore' : 'Back in Auckland';
+      if (source === 'estimated') label += ' (estimated)';
+    } else if (!airborne) {
+      label = (legKey === 'out') ? 'Still in Auckland' : 'In Singapore';
+    } else if (source === 'live') {
+      stale = (now - fixTs) > FRESH_MS;
+      label = (stale ? 'Last known position' : 'Live') + ' · updated ' + formatTimeAt(fixTs, NZDT) + ' NZDT';
+    } else {
+      label = 'Estimated position';
+    }
 
     var xy = project(pos.lat, pos.lon);
     return {
+      leg: legKey,
       phase: phase,
       fraction: fraction,
       lat: pos.lat,
       lon: pos.lon,
       heading: hdg,
       source: source,
+      stale: stale,
+      fixTs: fixTs,
       label: label,
       where: where,
       x: xy.x,
       y: xy.y,
       from: from,
-      to: to
+      to: to,
+      track: track,
+      remaining: remaining
     };
   }
 
   function getStatus(now) {
     if (typeof now !== 'number') now = getNow();
+    var E = effective();
+    var outLanded = isLegLanded(live.out, now, E.eta);
+    var retLanded = isLegLanded(live.ret, now, E.retArr);
+    var outAirborne = !outLanded && now >= E.takeoff;
 
     var outbound = {
       phase: 'scheduled',
@@ -291,30 +409,30 @@
       remainingLabel: ''
     };
 
-    if (now >= LEFT_GATE && now < TAKEOFF) {
+    if (now >= LEFT_GATE && now < E.takeoff) {
       outbound.phase = 'left_gate';
       outbound.headline = 'Left the gate';
       outbound.detail = 'Pushed back from gate 10 at ' + formatTimeAt(LEFT_GATE, NZDT) + ' Auckland time. Takeoff shortly.';
-    } else if (now >= TAKEOFF && now < ETA) {
+    } else if (outAirborne) {
       outbound.phase = 'airborne';
       outbound.headline = 'In the air';
       outbound.showProgress = true;
-      outbound.progress = clamp01((now - TAKEOFF) / (ETA - TAKEOFF));
-      var remain = ETA - now;
+      outbound.progress = clamp01((now - E.takeoff) / (E.eta - E.takeoff));
+      var remain = E.eta - now;
       if (remain <= 2 * 60000) {
         outbound.remainingLabel = 'Landing shortly';
       } else {
         outbound.remainingLabel = 'About ' + formatDuration(remain) + ' to landing';
       }
-      outbound.detail = 'Took off at ' + formatTimeAt(TAKEOFF, NZDT) + ' Auckland time. Due ' +
-        formatTimeAt(ETA, SGT) + ' in Singapore (' + formatTimeAt(ETA, NZDT) + ' Friday in Auckland).';
-    } else if (now >= ETA) {
+      outbound.detail = 'Took off at ' + formatTimeAt(E.takeoff, NZDT) + ' Auckland time. Landing about ' +
+        formatTimeAt(E.eta, SGT) + ' in Singapore (' + formatTimeAt(E.eta, NZDT) + ' Friday in Auckland).';
+    } else if (outLanded) {
       outbound.phase = 'landed';
       outbound.headline = 'Landed in Singapore';
       outbound.showProgress = false;
       outbound.progress = 1;
-      outbound.detail = 'Arrived around ' + formatTimeAt(ETA, SGT) + ' Singapore time (' +
-        formatTimeAt(ETA, NZDT) + ' Friday in Auckland). Auckland gate 10 to Changi Terminal 3.';
+      outbound.detail = 'Touched down around ' + formatTimeAt(E.eta, SGT) + ' Singapore time (' +
+        formatTimeAt(E.eta, NZDT) + ' Friday in Auckland). Auckland gate 10 to Changi Terminal 3.';
     } else if (now >= SCHED_DEP && now < LEFT_GATE) {
       outbound.phase = 'departing';
       outbound.headline = 'Departing Auckland';
@@ -329,20 +447,20 @@
       progress: 0
     };
 
-    if (now < RET_DEP) {
+    if (now < E.retDep) {
       home.phase = 'countdown';
       home.headline = 'Coming home';
-      home.detail = 'SQ 285 leaves Changi Terminal 3 in ' + formatDuration(RET_DEP - now) +
+      home.detail = 'SQ 285 leaves Changi Terminal 3 in ' + formatDuration(E.retDep - now) +
         ' — ' + formatTimeAt(RET_DEP, SGT) + ' Tuesday 22 December, Singapore time. Lands Auckland ' +
         formatTimeAt(RET_ARR, NZDT) + ' Wednesday 23 December.';
-    } else if (now < RET_ARR) {
+    } else if (!retLanded) {
       home.phase = 'airborne';
       home.headline = 'On the way home';
       home.showProgress = true;
-      home.progress = clamp01((now - RET_DEP) / (RET_ARR - RET_DEP));
-      var homeRemain = RET_ARR - now;
+      home.progress = clamp01((now - E.retDep) / (E.retArr - E.retDep));
+      var homeRemain = E.retArr - now;
       var remainText = homeRemain <= 2 * 60000 ? 'Landing shortly' : 'About ' + formatDuration(homeRemain) + ' to landing';
-      home.detail = remainText + '. SQ 285 lands Auckland at ' + formatTimeAt(RET_ARR, NZDT) + ' NZDT Wednesday 23 December.';
+      home.detail = remainText + '. SQ 285 lands Auckland at ' + formatTimeAt(E.retArr, NZDT) + ' NZDT Wednesday 23 December.';
     } else {
       home.phase = 'landed';
       home.headline = 'Back in Auckland';
@@ -353,17 +471,17 @@
       phase: 'upcoming',
       label: 'Twenty days in Singapore, 3 to 22 December.'
     };
-    if (now >= ETA && now < RET_DEP) {
+    if (outLanded && now < E.retDep) {
       stay.phase = 'there';
       var dayNum = stayDayNumber(now);
       if (dayNum < 1) dayNum = 1;
       if (dayNum > STAY_DAYS) dayNum = STAY_DAYS;
       stay.day = dayNum;
       stay.label = 'Day ' + dayNum + ' of ' + STAY_DAYS + ' in Singapore';
-    } else if (now >= RET_DEP && now < RET_ARR) {
+    } else if (now >= E.retDep && !retLanded) {
       stay.phase = 'returning';
       stay.label = 'Heading home after 20 days in Singapore.';
-    } else if (now >= RET_ARR) {
+    } else if (retLanded && now >= E.retDep) {
       stay.phase = 'home';
       stay.label = 'The Singapore stay has ended — welcome home.';
     }
@@ -405,6 +523,8 @@
     getNow: getNow,
     getStatus: getStatus,
     getMapState: getMapState,
+    setTrack: setTrack,
+    mercY: mercY,
     interpolate: interpolate,
     bearing: bearing,
     project: project,

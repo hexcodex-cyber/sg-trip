@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="900">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Flight status and live route map for a family trip between Auckland and Singapore.">
+  <title>Singapore Trip — Flight Status</title>
+  <style type="text/css">
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: #1c1324;
+      background: -webkit-linear-gradient(top, #2c1a2a 0%, #141018 55%, #101018 100%);
+      background: linear-gradient(to bottom, #2c1a2a 0%, #141018 55%, #101018 100%);
+      color: #f7f0e4;
+      font-family: Georgia, "Palatino Linotype", Palatino, "Times New Roman", serif;
+      font-size: 20px;
+      line-height: 1.3;
+      -webkit-text-size-adjust: 100%;
+    }
+    .page { -webkit-box-sizing: border-box; box-sizing: border-box; padding: 14px 32px 12px 32px; max-width: 2200px; margin: 0 auto; }
+    .top { overflow: hidden; margin-bottom: 10px; border-bottom: 2px solid #f0c75e; padding-bottom: 8px; }
+    .brand { float: left; }
+    .kicker { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: #f0c75e; }
+    h1 { margin: 0; font-size: 34px; font-weight: normal; letter-spacing: 0.02em; color: #fff8ec; }
+    .share { float: right; text-align: right; }
+    .share img { display: inline-block; width: 72px; height: 72px; vertical-align: middle; background: #f7f0e4; border: 0; }
+    .url-block { display: inline-block; vertical-align: middle; margin-right: 12px; text-align: right; }
+    .url-label { font-family: Arial, Helvetica, sans-serif; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #c9b8a0; margin: 0 0 2px 0; }
+    .url { font-family: Arial, Helvetica, sans-serif; font-size: 20px; color: #fff8ec; margin: 0; }
+
+    .main { overflow: hidden; }
+    .map-col { float: left; width: 64%; }
+    .side-col { float: right; width: 35%; }
+
+    .map-card { background: #0f1620; border: 2px solid #5a4460; position: relative; }
+    .route-map { position: relative; width: 100%; height: 0; padding-bottom: __ASPECT__%; }
+    .route-map svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+    .map-badge {
+      border-top: 2px solid #f0c75e; background: #1c1324; color: #f0c75e;
+      font-family: Arial, Helvetica, sans-serif; font-size: 24px; font-weight: bold; padding: 8px 14px;
+    }
+    .map-where { font-weight: normal; color: #fff8ec; }
+    .map-badge-live { border-top-color: #8fe0a6; color: #8fe0a6; }
+    .map-badge-est { border-top-color: #ffb36b; color: #ffb36b; }
+    .map-legend {
+      border-top: 2px solid #5a4460; background: #1c1324;
+      font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #fff8ec; padding: 5px 12px; min-height: 22px;
+    }
+    .lg { display: inline-block; width: 34px; height: 0; vertical-align: middle; margin-right: 6px; }
+    .lg-solid { border-top: 5px solid #ffd45e; }
+    .lg-dash { border-top: 4px dashed #fff8ec; }
+
+    .clock-row { overflow: hidden; background: rgba(36, 24, 46, 0.72); background: #24182e; border: 1px solid #4a3554; padding: 6px 14px; margin-bottom: 8px; }
+    .clock-label { float: left; padding-top: 14px; }
+    .clock-city { font-family: Arial, Helvetica, sans-serif; font-size: 17px; letter-spacing: 0.16em; text-transform: uppercase; color: #f0c75e; margin: 0; }
+    .clock-zone { font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #c9b8a0; margin: 0; }
+    .clock-main { float: right; text-align: right; }
+    .clock-time { font-family: Arial, Helvetica, sans-serif; font-size: 54px; line-height: 1.05; font-weight: bold; color: #fff8ec; margin: 0; letter-spacing: -0.02em; }
+    .clock-ampm { font-size: 24px; font-weight: normal; color: #f0c75e; }
+    .clock-date { margin: 0; font-size: 16px; color: #e8dcc8; }
+
+    .status-card { text-align: center; margin: 0 0 8px 0; padding: 10px 14px 12px 14px; background: #24182e; border: 1px solid #4a3554; }
+    .flight-kicker { font-family: Arial, Helvetica, sans-serif; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: #e8a86a; margin: 0 0 2px 0; }
+    .headline { font-size: 44px; line-height: 1.05; margin: 0 0 6px 0; color: #fff8ec; font-weight: normal; }
+    .detail { margin: 0 auto; font-size: 18px; color: #e8dcc8; }
+    .progress-wrap { margin: 12px auto 2px auto; text-align: left; }
+    .bar-labels { overflow: hidden; font-family: Arial, Helvetica, sans-serif; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #c9b8a0; margin-bottom: 5px; }
+    .bar-from { float: left; }
+    .bar-to { float: right; }
+    .bar { height: 18px; background: #3a2a44; border: 1px solid #6a5070; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0; background: #f0c75e; background: -webkit-linear-gradient(left, #e89a6a 0%, #f0c75e 100%); background: linear-gradient(to right, #e89a6a 0%, #f0c75e 100%); }
+    .remaining { margin: 8px 0 0 0; font-size: 24px; color: #f0c75e; text-align: center; }
+
+    .panel { -webkit-box-sizing: border-box; box-sizing: border-box; padding: 8px 14px 10px 14px; background: #24182e; border: 1px solid #4a3554; margin-bottom: 8px; }
+    .panel h2 { font-family: Arial, Helvetica, sans-serif; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: #f0c75e; margin: 0 0 3px 0; font-weight: normal; }
+    .panel-title { font-size: 26px; margin: 0 0 3px 0; color: #fff8ec; }
+    .panel p { margin: 0; font-size: 17px; color: #e8dcc8; }
+    .panel .bar { height: 10px; margin-top: 8px; }
+
+    .foot { overflow: hidden; margin-top: 8px; padding-top: 8px; border-top: 1px solid #5a4460; font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #c9b8a0; }
+    .foot-links { float: left; }
+    .foot-note { float: right; }
+    a { color: #f0c75e; text-decoration: none; border-bottom: 1px solid #f0c75e; }
+    a:focus, a:hover { color: #fff8ec; background: #4a3050; outline: 3px solid #f0c75e; }
+    .hidden { display: none; }
+    .noscript { text-align: center; color: #f0c75e; font-size: 22px; padding: 12px; }
+
+    @media screen and (max-width: 1000px) {
+      .page { padding: 12px 14px; }
+      .map-col, .side-col { float: none; width: auto; }
+      .map-col { margin-bottom: 10px; }
+      .brand, .share, .foot-links, .foot-note { float: none; }
+      .share { margin-top: 6px; text-align: left; }
+      .url-block { text-align: left; }
+      .map-badge { font-size: 17px; padding: 6px 10px; }
+      .map-legend { font-size: 13px; }
+      .clock-time { font-size: 44px; }
+      .headline { font-size: 36px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="top">
+      <div class="brand">
+        <p class="kicker">Family trip</p>
+        <h1>Singapore</h1>
+      </div>
+      <div class="share">
+        <div class="url-block">
+          <p class="url-label">Open on the TV</p>
+          <p class="url">hexcodex-cyber.github.io/sg-trip</p>
+        </div>
+        <img src="qr.png" width="72" height="72" alt="QR code for this page">
+      </div>
+    </div>
+
+    <noscript>
+      <p class="noscript">This page needs JavaScript for live clocks, status and the map. Outbound NZ 280 left Auckland at 5:30 pm Thursday 3 December (NZDT) and lands in Singapore around 10:16 pm (SGT). Return SQ 285 leaves Singapore 10:35 pm Tuesday 22 December and lands Auckland 1:25 pm Wednesday 23 December.</p>
+    </noscript>
+
+    <div class="main">
+      <div class="map-col">
+        <div class="map-card">
+          <div class="route-map" id="route-map">
+            <svg viewBox="0 0 __W__ __H__" xmlns="http://www.w3.org/2000/svg" version="1.1" aria-label="Map of the flight from Auckland to Singapore">
+              <rect x="0" y="0" width="__W__" height="__H__" fill="#10202e"/>
+              <path d="__GRAT__" fill="none" stroke="#2b4156" stroke-width="1.5"/>
+              <g fill="#5d6f5a" stroke="#8aa088" stroke-width="1" stroke-linejoin="round">
+                <path d="__LAND__"/>
+              </g>
+              <g fill="#6d86a0" font-family="Arial, Helvetica, sans-serif">__LABELS__</g>
+              __CITIES__
+              <polyline id="plan-line" fill="none" stroke="#fff8ec" stroke-width="5" stroke-dasharray="18 14" stroke-linecap="butt" stroke-linejoin="round" opacity="0.9" points=""/>
+              <polyline id="track-line" fill="none" stroke="#ffd45e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" points=""/>
+              __AIRPORTS__
+              <g id="plane" transform="translate(0,0) rotate(0) scale(1.5)">
+                <polygon points="0,-24 7,-5 20,3 20,9 7,5 6,16 12,20 12,24 0,20 -12,24 -12,20 -6,16 -7,5 -20,9 -20,3 -7,-5" fill="#ff5d4a" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+          <div class="map-badge" id="map-badge">Estimated position</div>
+          <div class="map-legend" id="map-legend">&nbsp;</div>
+        </div>
+      </div>
+
+      <div class="side-col">
+        <div class="clock-row">
+          <div class="clock-label"><p class="clock-city">Auckland</p><p class="clock-zone">NZDT · UTC+13</p></div>
+          <div class="clock-main"><p class="clock-time" id="nz-time">--:--</p><p class="clock-date" id="nz-date"></p></div>
+        </div>
+        <div class="clock-row">
+          <div class="clock-label"><p class="clock-city">Singapore</p><p class="clock-zone">SGT · UTC+8</p></div>
+          <div class="clock-main"><p class="clock-time" id="sg-time">--:--</p><p class="clock-date" id="sg-date"></p></div>
+        </div>
+
+        <div class="status-card" id="outbound-card">
+          <p class="flight-kicker" id="out-kicker">Outbound · NZ 280 (SQ 4280) · Boeing 787-9</p>
+          <h2 class="headline" id="out-headline">Flight status</h2>
+          <p class="detail" id="out-detail"></p>
+          <div class="progress-wrap hidden" id="out-progress-wrap">
+            <div class="bar-labels"><span class="bar-from">Auckland</span><span class="bar-to">Singapore</span></div>
+            <div class="bar"><div class="bar-fill" id="out-fill"></div></div>
+            <p class="remaining" id="out-remaining"></p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>In Singapore</h2>
+          <p class="panel-title" id="stay-title">Twenty days in Singapore</p>
+          <p id="stay-detail">3 to 22 December 2026.</p>
+        </div>
+        <div class="panel">
+          <h2 id="home-kicker">Return · SQ 285</h2>
+          <p class="panel-title" id="home-title">Coming home</p>
+          <p id="home-detail"></p>
+          <div class="progress-wrap hidden" id="home-progress-wrap" style="margin: 0;">
+            <div class="bar"><div class="bar-fill" id="home-fill"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div class="foot-links">
+        Live tracking:
+        <a href="https://www.flightaware.com/live/flight/SIA4280/history/20261203/0415Z/NZAA/WSSS">Outbound NZ 280 / SQ 4280</a>
+        ·
+        <a href="https://www.flightaware.com/live/flight/SIA285">Return SQ 285</a>
+      </div>
+      <div class="foot-note" id="updated">Updates itself every few minutes.</div>
+    </div>
+  </div>
+
+  <script src="status.js"></script>
+  <script src="map.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      function el(id) { return document.getElementById(id); }
+      function setText(id, text) { var node = el(id); if (node) node.innerHTML = text; }
+      function show(id, visible) {
+        var node = el(id);
+        if (!node) return;
+        var classes = node.className.replace(/(^| )hidden( |$)/g, ' ');
+        if (!visible) classes += ' hidden';
+        node.className = classes.replace(/  +/g, ' ').replace(/^ | $/g, '');
+      }
+      function renderClock(prefix, parts) {
+        var t = TripStatus.formatTime12(parts.hours, parts.minutes, parts.seconds, true);
+        setText(prefix + '-time', t.clock + '<span class="clock-ampm"> ' + t.ampm + '</span>');
+        setText(prefix + '-date', TripStatus.formatDateLong(parts));
+      }
+      function pct(progress) { return Math.round(progress * 1000) / 10 + '%'; }
+
+      function tick() {
+        if (!window.TripStatus) return;
+        var status = TripStatus.getStatus();
+        renderClock('nz', status.clocks.auckland);
+        renderClock('sg', status.clocks.singapore);
+
+        var out = status.outbound;
+        setText('out-headline', out.headline);
+        setText('out-detail', out.detail);
+        show('out-progress-wrap', out.showProgress);
+        if (out.showProgress) {
+          var fill = el('out-fill');
+          if (fill) fill.style.width = pct(out.progress);
+          setText('out-remaining', out.remainingLabel);
+        }
+
+        var stay = status.stay;
+        if (stay.phase === 'there') {
+          setText('stay-title', stay.label);
+          setText('stay-detail', 'From 3 to 22 December.');
+        } else if (stay.phase === 'upcoming') {
+          setText('stay-title', 'Twenty days in Singapore');
+          setText('stay-detail', stay.label);
+        } else {
+          setText('stay-title', stay.label);
+          setText('stay-detail', '');
+        }
+
+        var home = status.home;
+        setText('home-title', home.headline);
+        setText('home-detail', home.detail);
+        show('home-progress-wrap', home.showProgress);
+        if (home.showProgress) {
+          var hfill = el('home-fill');
+          if (hfill) hfill.style.width = pct(home.progress);
+        }
+        setText('updated', 'Clocks tick every second · map data refreshes about every 5 minutes');
+      }
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

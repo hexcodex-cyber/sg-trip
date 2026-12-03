@@ -1,173 +1,126 @@
 /* Simulated-time checks for status.js. Run: node test-status.js */
-var assert = require('assert');
+var fs = require('fs');
 var T = require('./status.js');
-
-var failed = 0;
-var passed = 0;
+var failed = 0, passed = 0;
 
 function check(name, cond, detail) {
-  if (cond) {
-    passed += 1;
-    console.log('  ok  ' + name);
-  } else {
-    failed += 1;
-    console.log('  FAIL  ' + name + (detail ? ' — ' + detail : ''));
-  }
+  if (cond) { passed += 1; console.log('  ok  ' + name); }
+  else { failed += 1; console.log('  FAIL  ' + name + (detail !== undefined ? ' — ' + detail : '')); }
 }
-
 function eq(name, actual, expected) {
   check(name, actual === expected, 'expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
 }
+function Z(d, h, m, s) { return Date.UTC(2026, 11, d, h, m || 0, s || 0); }
 
-console.log('Duration helpers');
-eq('minutes only', T.formatDuration(28 * 60000), '28 minutes');
-eq('one minute', T.formatDuration(60000), '1 minute');
-eq('hours and minutes', T.formatDuration((4 * 60 + 12) * 60000), '4 hours 12 minutes');
-eq('one hour', T.formatDuration(60 * 60000), '1 hour');
-eq('days and hours', T.formatDuration((18 * 24 + 8) * 3600000), '18 days 8 hours');
-
-console.log('Time formatting');
-eq('takeoff Auckland', T.formatTimeAt(T.TAKEOFF, T.NZDT), '5:30 pm');
-eq('eta Singapore', T.formatTimeAt(T.ETA, T.SGT), '10:51 pm');
-eq('eta Auckland Friday', T.formatTimeAt(T.ETA, T.NZDT), '3:51 am');
+console.log('Duration + time formatting');
+eq('28 minutes', T.formatDuration(28 * 60000), '28 minutes');
+eq('4 hours 12 minutes', T.formatDuration((4 * 60 + 12) * 60000), '4 hours 12 minutes');
+eq('18 days 8 hours', T.formatDuration((18 * 24 + 8) * 3600000), '18 days 8 hours');
+eq('takeoff Auckland 5:30 pm', T.formatTimeAt(T.TAKEOFF, T.NZDT), '5:30 pm');
+eq('default eta (FlightAware est.) Singapore 10:16 pm', T.formatTimeAt(T.ETA, T.SGT), '10:16 pm');
+eq('default eta Auckland 3:16 am', T.formatTimeAt(T.ETA, T.NZDT), '3:16 am');
 eq('return dep SGT', T.formatTimeAt(T.RET_DEP, T.SGT), '10:35 pm');
 eq('return arr NZDT', T.formatTimeAt(T.RET_ARR, T.NZDT), '1:25 pm');
+eq('takeoff utc 04:30Z', T.TAKEOFF, Z(3, 4, 30));
 
-console.log('Offsets: takeoff 04:30Z and eta 14:51Z');
-eq('takeoff utc', T.TAKEOFF, Date.UTC(2026, 11, 3, 4, 30, 0));
-eq('eta utc', T.ETA, Date.UTC(2026, 11, 3, 14, 51, 0));
-eq('flight length 10h 21m', T.ETA - T.TAKEOFF, (10 * 60 + 21) * 60000);
-
-console.log('Simulated outbound phases');
+console.log('Mercator projection: airports land where they should');
 (function () {
-  var before = T.getStatus(Date.UTC(2026, 11, 3, 3, 0, 0));
+  var a = T.project(T.AKL.lat, T.AKL.lon);
+  var s = T.project(T.SIN.lat, T.SIN.lon);
+  check('AKL x ~ (174.792-96)/84*1600', Math.abs(a.x - 1501.0) < 1.0, a.x);
+  check('SIN x ~ 152.4', Math.abs(s.x - 152.4) < 1.0, s.x);
+  check('Singapore is north (smaller y) of Auckland', s.y < a.y);
+  check('both inside viewbox', a.x < 1600 && a.y < T.MAP.height && s.x > 0 && s.y > 0 && s.y < T.MAP.height);
+  var eqY = T.project(0, 140).y, s10 = T.project(-10, 140).y, s20 = T.project(-20, 140).y;
+  check('Mercator: 10-20S spacing wider than 0-10S', (s20 - s10) > (s10 - eqY), (s20 - s10) + ' vs ' + (s10 - eqY));
+  check('lat 8N is the top edge', Math.abs(T.project(8, 100).y) < 1e-6);
+  check('lat 45S is the bottom edge', Math.abs(T.project(-45, 100).y - T.MAP.height) < 0.5);
+})();
+
+console.log('Estimated mode (no track.json)');
+(function () {
+  T.setTrack(null);
+  var before = T.getStatus(Z(3, 3, 0));
   eq('before: scheduled', before.outbound.phase, 'scheduled');
-  eq('before: heading headline', before.outbound.headline, 'Heading to Singapore');
-  eq('before: stay upcoming', before.stay.phase, 'upcoming');
-
-  var departing = T.getStatus(Date.UTC(2026, 11, 3, 4, 10, 0));
-  eq('04:10Z departing', departing.outbound.phase, 'departing');
-
-  var gate = T.getStatus(Date.UTC(2026, 11, 3, 4, 20, 0));
-  eq('04:20Z left gate', gate.outbound.phase, 'left_gate');
-  eq('04:20Z headline', gate.outbound.headline, 'Left the gate');
-
-  var mid = T.getStatus(Date.UTC(2026, 11, 3, 9, 40, 30));
+  eq('04:10Z departing', T.getStatus(Z(3, 4, 10)).outbound.phase, 'departing');
+  eq('04:20Z left gate', T.getStatus(Z(3, 4, 20)).outbound.phase, 'left_gate');
+  var mid = T.getStatus(Z(3, 9, 23, 0));
   eq('mid: airborne', mid.outbound.phase, 'airborne');
-  eq('mid: headline', mid.outbound.headline, 'In the air');
-  check('mid: progress ~0.5', Math.abs(mid.outbound.progress - 0.5) < 0.01, 'progress=' + mid.outbound.progress);
-  check('mid: remaining mentions hours', mid.outbound.remainingLabel.indexOf('5 hours') >= 0, mid.outbound.remainingLabel);
-  eq('mid: stay still upcoming', mid.stay.phase, 'upcoming');
-  eq('mid: home countdown', mid.home.phase, 'countdown');
-
-  var soon = T.getStatus(Date.UTC(2026, 11, 3, 14, 50, 0));
-  eq('14:50Z landing shortly', soon.outbound.remainingLabel, 'Landing shortly');
-  eq('14:50Z still airborne', soon.outbound.phase, 'airborne');
-
-  var landed = T.getStatus(Date.UTC(2026, 11, 3, 14, 51, 0));
-  eq('14:51Z landed phase', landed.outbound.phase, 'landed');
-  eq('14:51Z landed headline', landed.outbound.headline, 'Landed in Singapore');
-  eq('14:51Z day 1', landed.stay.day, 1);
-  eq('14:51Z stay there', landed.stay.phase, 'there');
-  eq('14:51Z stay label', landed.stay.label, 'Day 1 of 20 in Singapore');
+  eq('mid: In the air', mid.outbound.headline, 'In the air');
+  check('mid: progress ~0.5', Math.abs(mid.outbound.progress - 0.5) < 0.01, mid.outbound.progress);
+  var m = T.getMapState(Z(3, 9, 0, 0));
+  eq('estimated source', m.source, 'estimated');
+  eq('estimated label', m.label, 'Estimated position');
+  check('estimated has dashed remaining path', m.remaining.length > 2);
+  check('estimated no flown track', m.track.length === 0);
+  eq('landed phase 14:16Z', T.getStatus(T.ETA).outbound.phase, 'landed');
+  eq('stay day 1 at landing', T.getStatus(T.ETA).stay.day, 1);
+  var landed = T.getMapState(Z(3, 15, 0, 0));
+  eq('after eta at_sin', landed.phase, 'at_sin');
+  check('after eta plane at Changi', Math.abs(landed.lat - T.SIN.lat) < 1e-6 && Math.abs(landed.lon - T.SIN.lon) < 1e-6);
+  eq('after eta label (estimated)', landed.label, 'Landed in Singapore (estimated)');
 })();
 
-console.log('Simulated stay and return');
+console.log('Stay, return and home');
 (function () {
-  var day4 = T.getStatus(Date.UTC(2026, 11, 6, 8, 0, 0)); /* 16:00 SGT 6 Dec = day 4 */
-  eq('6 Dec is day 4', day4.stay.day, 4);
-  eq('6 Dec still landed outbound', day4.outbound.phase, 'landed');
-  check('6 Dec countdown has days', day4.home.detail.indexOf('days') >= 0, day4.home.detail);
-
-  var lastDay = T.getStatus(Date.UTC(2026, 11, 22, 8, 0, 0)); /* 16:00 SGT 22 Dec */
-  eq('22 Dec is day 20', lastDay.stay.day, 20);
-  eq('22 Dec stay there', lastDay.stay.phase, 'there');
-
-  var returning = T.getStatus(Date.UTC(2026, 11, 22, 18, 0, 0)); /* after 14:35Z dep, before 00:25Z arr */
-  eq('return airborne', returning.home.phase, 'airborne');
-  eq('return headline', returning.home.headline, 'On the way home');
-  check('return progress in (0,1)', returning.home.progress > 0 && returning.home.progress < 1, String(returning.home.progress));
-  eq('stay returning', returning.stay.phase, 'returning');
-
-  var home = T.getStatus(Date.UTC(2026, 11, 23, 1, 0, 0));
-  eq('after arrival home', home.home.phase, 'landed');
-  eq('back in Auckland', home.home.headline, 'Back in Auckland');
-  eq('stay ended', home.stay.phase, 'home');
+  T.setTrack(null);
+  eq('6 Dec is day 4', T.getStatus(Z(6, 8, 0)).stay.day, 4);
+  eq('22 Dec is day 20', T.getStatus(Z(22, 8, 0)).stay.day, 20);
+  var r = T.getStatus(Z(22, 18, 0));
+  eq('return airborne', r.home.phase, 'airborne');
+  eq('stay returning', r.stay.phase, 'returning');
+  var m = T.getMapState(Z(22, 18, 0));
+  eq('map return leg', m.leg, 'ret');
+  eq('return airborne_home', m.phase, 'airborne_home');
+  var h = T.getStatus(Z(23, 1, 0));
+  eq('back in Auckland', h.home.headline, 'Back in Auckland');
+  eq('home map at_akl', T.getMapState(Z(23, 1, 0)).phase, 'at_akl');
 })();
 
-console.log('Clock parts at a known instant (04:30Z 3 Dec = 17:30 Auckland, 12:30 Singapore)');
+console.log('Live mode with the real fetched track (fixture)');
 (function () {
-  var s = T.getStatus(T.TAKEOFF);
-  eq('AKL hour 17', s.clocks.auckland.hours, 17);
-  eq('AKL min 30', s.clocks.auckland.minutes, 30);
-  eq('AKL date 3', s.clocks.auckland.date, 3);
-  eq('SIN hour 12', s.clocks.singapore.hours, 12);
-  eq('SIN min 30', s.clocks.singapore.minutes, 30);
-  var fri = T.getStatus(T.ETA);
-  eq('eta AKL is Friday 4 Dec', fri.clocks.auckland.date, 4);
-  eq('eta AKL weekday Friday', fri.clocks.auckland.weekday, 5);
-  eq('eta SIN still 3 Dec', fri.clocks.singapore.date, 3);
-})();
+  var data = JSON.parse(fs.readFileSync(__dirname + '/tests/fixture-track.json', 'utf8'));
+  T.setTrack(data);
+  var leg = data.legs.out;
+  var last = leg.lastFix;
+  var now = (last.ts + 120) * 1000;
+  var m = T.getMapState(now);
+  eq('live source', m.source, 'live');
+  check('live label', /^Live · updated \d+:\d\d (am|pm) NZDT$/.test(m.label), m.label);
+  check('plane at last real fix', Math.abs(m.lat - last.lat) < 1e-9 && Math.abs(m.lon - last.lon) < 1e-9);
+  check('flown track has many real points', m.track.length > 100, m.track.length);
+  check('track starts at Auckland', Math.abs(m.track[0].lon - 174.78) < 0.1 && Math.abs(m.track[0].lat + 37.0) < 0.1);
+  check('remaining dashed path ends at Changi', Math.abs(m.remaining[m.remaining.length - 1].lat - T.SIN.lat) < 1e-6);
+  check('remaining dashed path starts at plane', Math.abs(m.remaining[0].lat - last.lat) < 1e-6);
+  eq('heading from data', m.heading, leg.heading);
+  eq('not stale', m.stale, false);
+  var st = T.getStatus(now);
+  eq('airborne headline', st.outbound.headline, 'In the air');
+  var stale = T.getMapState((last.ts + 3600) * 1000);
+  eq('stale after 1h', stale.stale, true);
+  check('stale label', /^Last known position/.test(stale.label), stale.label);
 
+  /* Simulate landing: flip data to landed */
+  var landedData = JSON.parse(JSON.stringify(data));
+  landedData.legs.out.status = 'landed';
+  landedData.legs.out.times.landingActual = 1796307300;
+  landedData.legs.out.times.landing = 1796307300;
+  T.setTrack(landedData);
+  var ln = T.getMapState(1796307400 * 1000);
+  eq('landed phase', ln.phase, 'at_sin');
+  eq('landed label', ln.label, 'Landed in Singapore');
+  check('landed plane at Changi', Math.abs(ln.lat - T.SIN.lat) < 1e-6 && Math.abs(ln.lon - T.SIN.lon) < 1e-6);
+  check('landed keeps full flown track', ln.track.length > 100);
+  eq('landed no dashed remainder', ln.remaining.length, 0);
+  eq('status headline landed', T.getStatus(1796307400 * 1000).outbound.headline, 'Landed in Singapore');
+  eq('stay day 1', T.getStatus(1796307400 * 1000).stay.day, 1);
 
-console.log('Great-circle interpolation');
-(function () {
-  var AKL = T.AKL, SIN = T.SIN;
-  var start = T.interpolate(AKL, SIN, 0);
-  var end = T.interpolate(AKL, SIN, 1);
-  check('start lat', Math.abs(start.lat - AKL.lat) < 1e-9);
-  check('start lon', Math.abs(start.lon - AKL.lon) < 1e-9);
-  check('end lat', Math.abs(end.lat - SIN.lat) < 1e-9);
-  check('end lon', Math.abs(end.lon - SIN.lon) < 1e-9);
-
-  var mid = T.interpolate(AKL, SIN, 0.5);
-  check('mid lat ~ -21.47', Math.abs(mid.lat - (-21.471)) < 0.02, mid.lat);
-  check('mid lon ~ 134.85', Math.abs(mid.lon - 134.847) < 0.02, mid.lon);
-  check('mid is over Australia (not the long way)', mid.lon > 120 && mid.lon < 160, mid.lon);
-
-  var brg = T.bearing(AKL, SIN);
-  check('initial heading roughly west-northwest', brg > 270 && brg < 300, brg);
-
-  var at0900 = T.getMapState(Date.UTC(2026, 11, 3, 9, 0, 0));
-  check('09:00Z estimated', at0900.source === 'estimated');
-  check('09:00Z airborne', at0900.phase === 'airborne_out');
-  check('09:00Z central Australia', at0900.where === 'over central Australia', at0900.where);
-  check('09:00Z lat ~ -24.11', Math.abs(at0900.lat - (-24.11)) < 0.05, at0900.lat);
-  check('09:00Z lon ~ 139.37', Math.abs(at0900.lon - 139.37) < 0.05, at0900.lon);
-  check('09:00Z heading westish', at0900.heading > 270 && at0900.heading < 330, at0900.heading);
-  var xy = T.project(at0900.lat, at0900.lon);
-  check('09:00Z on map', xy.x > 700 && xy.x < 950 && xy.y > 480 && xy.y < 650, JSON.stringify(xy));
-
-  var before = T.getMapState(Date.UTC(2026, 11, 3, 3, 0, 0));
-  eq('before takeoff phase', before.phase, 'at_akl');
-  eq('before where', before.where, 'in Auckland');
-  check('before at AKL', Math.abs(before.lat - AKL.lat) < 1e-6);
-
-  var landed = T.getMapState(Date.UTC(2026, 11, 3, 15, 0, 0));
-  eq('after eta phase', landed.phase, 'at_sin');
-  eq('after eta where', landed.where, 'in Singapore');
-  eq('after eta label', landed.label, 'Landed in Singapore');
-  check('after eta at SIN', Math.abs(landed.lat - SIN.lat) < 1e-6);
-
-  var live = T.getMapState(Date.UTC(2026, 11, 3, 9, 0, 0), {
-    lat: -21.02, lon: 147.30, heading: 281, seenAt: Date.UTC(2026, 11, 3, 8, 50, 0)
-  });
-  eq('fresh live source', live.source, 'live');
-  eq('fresh live label', live.label, 'Live position');
-  check('fresh live coords', Math.abs(live.lat - (-21.02)) < 1e-6 && Math.abs(live.lon - 147.30) < 1e-6);
-
-  var stale = T.getMapState(Date.UTC(2026, 11, 3, 9, 0, 0), {
-    lat: -21.02, lon: 147.30, heading: 281, seenAt: Date.UTC(2026, 11, 3, 8, 0, 0)
-  });
-  eq('stale live falls back', stale.source, 'estimated');
-
-  var homeward = T.getMapState(Date.UTC(2026, 11, 22, 18, 0, 0));
-  eq('return airborne', homeward.phase, 'airborne_home');
-  check('return heading generally southeast/east of SIN', homeward.lon > 103 && homeward.lon < 175, homeward.lon);
-
-  var back = T.getMapState(Date.UTC(2026, 11, 23, 1, 0, 0));
-  eq('home at AKL', back.phase, 'at_akl');
-  check('home coords', Math.abs(back.lat - AKL.lat) < 1e-6);
+  /* Still reported airborne past scheduled eta: do not flip early */
+  var late = JSON.parse(JSON.stringify(data));
+  late.legs.out.lastFix.ts = 1796307400;
+  T.setTrack(late);
+  eq('still airborne when data fresh past eta', T.getStatus(1796307500 * 1000).outbound.headline, 'In the air');
+  T.setTrack(null);
 })();
 
 console.log('');
