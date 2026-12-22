@@ -12,8 +12,14 @@ else
   git worktree add -q --detach /tmp/ghp HEAD
   (cd /tmp/ghp && git checkout -q --orphan gh-pages && git rm -rfq . >/dev/null 2>&1 || true)
 fi
-find /tmp/ghp -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-cp -R _site/. /tmp/ghp/
+if [ "${ONLY_TRACK:-0}" = "1" ] && [ -f /tmp/ghp/index.html ]; then
+  # Loop updates: replace only the flight data, never the page files,
+  # so a newer page published from main is not overwritten by an older run.
+  cp _site/track.json /tmp/ghp/track.json
+else
+  find /tmp/ghp -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+  cp -R _site/. /tmp/ghp/
+fi
 touch /tmp/ghp/.nojekyll
 (
   cd /tmp/ghp

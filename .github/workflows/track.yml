@@ -26,7 +26,7 @@ jobs:
       - name: Stage site files
         run: |
           mkdir -p _site
-          cp index.html status.js map.js qr.png _site/
+          cp index.html status.js map.js weather.js fit.js qr.png _site/
           touch _site/.nojekyll
 
       - name: Fetch the previous track (so landed legs stay final)
@@ -88,7 +88,7 @@ jobs:
             python3 tools/fetch_track.py --prev loop-prev.json --out loop-new.json || true
             if [ -s loop-new.json ] && [ "$(strip loop-new.json)" != "$(strip loop-prev.json)" ]; then
               cp loop-new.json _site/track.json
-              bash tools/publish_gh_pages.sh && echo "published updated track.json" || echo "publish failed"
+              ONLY_TRACK=1 bash tools/publish_gh_pages.sh && echo "published updated track.json" || echo "publish failed"
             else
               echo "no change"
             fi

@@ -132,6 +132,55 @@
       .map-badge { font-size: 20px; }
       .map-legend { font-size: 16px; }
     }
+
+    .info-row { overflow: hidden; }
+    .info-plane { float: left; width: 40%; }
+    .info-weather { float: right; width: 58.5%; }
+    .info-row .panel { margin-bottom: 8px; }
+    .plane-type { font-size: 24px !important; color: #fff8ec !important; margin: 0 0 4px 0 !important; }
+    .plane-line { font-size: 16px !important; }
+    .plane-line b { color: #f0c75e; font-size: 20px; }
+    .wx { overflow: hidden; margin-bottom: 4px; }
+    .wx-city { font-family: Arial, Helvetica, sans-serif; font-size: 13px !important; letter-spacing: 0.14em; text-transform: uppercase; color: #e8a86a !important; }
+    .wx-main { font-size: 21px !important; color: #fff8ec !important; }
+    .wx-sub, .wx-time { font-size: 14px !important; color: #c9b8a0 !important; }
+    .wx-time { float: right; margin-top: -20px !important; }
+    .wx-forecast { font-size: 16px !important; color: #f0c75e !important; margin-top: 4px !important; }
+    .wx-src { font-family: Arial, Helvetica, sans-serif; font-size: 12px !important; color: #8f8290 !important; }
+
+    /* Short laptop / TV windows: tighten spacing so the whole dashboard fits without scrolling. */
+    @media screen and (min-width: 1001px) and (max-height: 1000px) {
+      .page { padding-top: 6px; padding-bottom: 4px; }
+      .top { margin-bottom: 6px; padding-bottom: 4px; }
+      h1 { font-size: 34px; }
+      .share img { width: 56px; height: 56px; }
+      .hero { margin-bottom: 6px; }
+      .hero-status, .hero-count, .hero-clocks { height: 92px; padding-top: 5px; padding-bottom: 5px; }
+      .hero-big { font-size: 38px; }
+      .hero-gold { font-size: 36px; }
+      .mini-clock .clock-time { font-size: 36px; }
+      .panel { padding-top: 5px; padding-bottom: 6px; margin-bottom: 6px; }
+      .panel-title { font-size: 23px; }
+      .pickup-time { font-size: 28px !important; }
+      .map-badge { font-size: 20px; padding: 5px 12px; }
+      .map-legend { padding: 3px 12px; }
+      .foot { margin-top: 4px; padding-top: 4px; }
+    }
+    @media screen and (min-width: 1001px) and (max-height: 800px) {
+      h1 { font-size: 30px; }
+      .hero-status, .hero-count, .hero-clocks { height: 80px; }
+      .hero-big { font-size: 32px; }
+      .hero-gold { font-size: 30px; }
+      .mini-clock .clock-time { font-size: 32px; }
+      .panel-title { font-size: 21px; }
+      .pickup-time { font-size: 25px !important; }
+      .plane-type { font-size: 20px !important; }
+      .wx-main { font-size: 18px !important; }
+    }
+    @media screen and (max-width: 1000px) {
+      .info-plane, .info-weather { float: none; width: auto; }
+      .wx-time { float: none; margin-top: 0 !important; }
+    }
   </style>
 </head>
 <body>
@@ -224,6 +273,31 @@
           <p class="panel-title pickup-time" id="pickup">2:10 pm – 2:25 pm NZDT</p>
           <p>About 45–60 minutes after arrival, to clear arrivals, bags and biosecurity.</p>
         </div>
+        <div class="info-row">
+          <div class="panel info-plane">
+            <h2>The plane</h2>
+            <p class="plane-type">Airbus A380-800</p>
+            <p class="plane-line">Departs gate <b>A5</b>, Changi Terminal 3</p>
+            <p class="plane-line">Arrives gate <b>15</b>, Auckland International</p>
+          </div>
+          <div class="panel info-weather">
+            <h2>Weather</h2>
+            <div class="wx">
+              <p class="wx-city">Singapore now</p>
+              <p class="wx-main" id="wx-sin-main">27.5°C · moderate drizzle</p>
+              <p class="wx-sub" id="wx-sin-sub">Feels like 32.7°C · humidity 85%</p>
+              <p class="wx-time" id="wx-sin-time">5:45 pm SGT</p>
+            </div>
+            <div class="wx">
+              <p class="wx-city">Auckland now</p>
+              <p class="wx-main" id="wx-akl-main">17.0°C · mainly clear</p>
+              <p class="wx-sub" id="wx-akl-sub">Feels like 15.1°C</p>
+              <p class="wx-time" id="wx-akl-time">10:45 pm NZDT</p>
+            </div>
+            <p class="wx-forecast" id="wx-akl-fc">Wed 23 Dec in Auckland: overcast, high 22.7°C, low 14.1°C</p>
+            <p class="wx-src" id="wx-src">Weather from Open-Meteo</p>
+          </div>
+        </div>
         <p class="secondary" id="outbound-note">Earlier: flew Auckland → Singapore on Thursday 3 December and landed safely.</p>
       </div>
     </div>
@@ -238,6 +312,8 @@
 
   <script src="status.js"></script>
   <script src="map.js"></script>
+  <script src="weather.js"></script>
+  <script src="fit.js"></script>
   <script>
     (function () {
       'use strict';
