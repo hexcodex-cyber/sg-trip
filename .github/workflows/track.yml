@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -19,9 +19,6 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -32,7 +29,13 @@ jobs:
           touch _site/.nojekyll
 
       - name: Fetch the previous track (so landed legs stay final)
-        run: curl -fsS --max-time 20 "https://hexcodex-cyber.github.io/sg-trip/track.json" -o prev-track.json || echo '{}' > prev-track.json
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch -q origin gh-pages
+            git show origin/gh-pages:track.json > prev-track.json 2>/dev/null || echo '{}' > prev-track.json
+          else
+            curl -fsS --max-time 20 "https://hexcodex-cyber.github.io/sg-trip/track.json" -o prev-track.json || echo '{}' > prev-track.json
+          fi
 
       - name: Fetch latest real track
         id: fetch
@@ -42,25 +45,49 @@ jobs:
         run: |
           if [ ! -s _site/track.json ] && [ -s prev-track.json ]; then cp prev-track.json _site/track.json; fi
 
-      - name: Decide whether to deploy
-        id: gate
+      - name: Publish site to gh-pages
         run: |
-          # Always deploy for pushes and manual runs; for the 5-minute cron only when data changed.
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ steps.fetch.outputs.changed }}" = "true" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "No new data (idle, landed, or sources unreachable); skipping deploy."
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash tools/publish_gh_pages.sh
 
-      - uses: actions/configure-pages@v6
-        if: steps.gate.outputs.deploy == 'true'
-
-      - uses: actions/upload-pages-artifact@v5
-        if: steps.gate.outputs.deploy == 'true'
-        with:
-          path: _site
-
-      - id: deployment
-        if: steps.gate.outputs.deploy == 'true'
-        uses: actions/deploy-pages@v5
+      # GitHub runs scheduled workflows only every few hours, so during the return
+      # flight this job keeps going: every 5 minutes it fetches the track again and,
+      # if it changed, republishes track.json to gh-pages. Stops once SQ 285 is in.
+      - name: Keep updating through the return flight
+        if: github.event_name != 'push'
+        run: |
+          set -u
+          WINDOW_START=1797939000   # 22 Dec 2026 11:30 UTC = 00:30 NZDT 23 Dec
+          WINDOW_END=1798012800     # 23 Dec 2026 08:00 UTC = 21:00 NZDT 23 Dec
+          DEADLINE=$(( $(date +%s) + 20000 ))   # stay inside the 6 hour job limit
+          strip() { python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d.pop('generated',None);[l.pop('fetched',None) for l in d['legs'].values()];print(json.dumps(d,sort_keys=True))" "$1"; }
+          while :; do
+            now=$(date +%s)
+            if [ "$now" -lt "$WINDOW_START" ] || [ "$now" -gt "$WINDOW_END" ] || [ "$now" -gt "$DEADLINE" ]; then
+              echo "Outside the return window or out of time; stopping loop."; break
+            fi
+            if python3 - <<'PY'
+          import json, sys, time
+          try:
+              d = json.load(open('_site/track.json'))
+          except Exception:
+              sys.exit(1)
+          r = (d.get('legs') or {}).get('ret') or {}
+          t = r.get('times') or {}
+          done = r.get('status') == 'landed' and (t.get('gateArrivalActual') or (t.get('landingActual') and time.time() - t['landingActual'] > 2 * 3600))
+          sys.exit(0 if done else 1)
+          PY
+            then
+              echo "SQ 285 has arrived; stopping loop."; break
+            fi
+            sleep 300
+            cp _site/track.json loop-prev.json
+            python3 tools/fetch_track.py --prev loop-prev.json --out loop-new.json || true
+            if [ -s loop-new.json ] && [ "$(strip loop-new.json)" != "$(strip loop-prev.json)" ]; then
+              cp loop-new.json _site/track.json
+              bash tools/publish_gh_pages.sh && echo "published updated track.json" || echo "publish failed"
+            else
+              echo "no change"
+            fi
+          done

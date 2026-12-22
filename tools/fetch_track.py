@@ -23,7 +23,7 @@ LEGS = {
             'target': 1796270700, 'active_from': 1796270700 - 4 * 3600,
             'hex': 'c8273f', 'callsign': 'ANZ280'},
     'ret': {'idents': ['SIA285'], 'origin': 'WSSS', 'dest': 'NZAA',
-            'target': 1797950100, 'active_from': 1797950100 - 3 * 3600,
+            'target': 1797950100, 'active_from': 1797950100 - 72 * 3600,  # return dashboard: armed from 19 Dec
             'hex': None, 'callsign': 'SIA285'},
 }
 LEG_ORDER = ['out', 'ret']
@@ -37,11 +37,14 @@ def http_get(url, timeout=30):
         return r.read().decode('utf-8', 'replace')
 
 
-def active_leg(now):
+def active_leg(now, legs=None):
     leg = 'out'
     for k in LEG_ORDER:
         if now >= LEGS[k]['active_from']:
             leg = k
+    out = (legs or {}).get('out') or {}
+    if out.get('status') == 'landed':
+        leg = 'ret'
     return leg
 
 
@@ -105,6 +108,7 @@ def from_flightaware(cfg, now):
         tk = fl.get('takeoffTimes') or {}
         ld = fl.get('landingTimes') or {}
         ga = fl.get('gateArrivalTimes') or {}
+        gd = fl.get('gateDepartureTimes') or {}
         landed = bool(ld.get('actual'))
         if landed:
             status = 'landed'
@@ -123,7 +127,14 @@ def from_flightaware(cfg, now):
                 'landingActual': ld.get('actual'),
                 'gateArrival': ga.get('actual') or ga.get('estimated'),
                 'scheduledLanding': ld.get('scheduled'),
+                'gateDeparture': gd.get('actual') or gd.get('estimated') or gd.get('scheduled'),
+                'gateDepartureActual': gd.get('actual'),
+                'scheduledGateDeparture': gd.get('scheduled'),
+                'takeoffEstimated': tk.get('estimated'),
+                'gateArrivalActual': ga.get('actual'),
+                'scheduledGateArrival': ga.get('scheduled'),
             },
+            'cancelled': bool(fl.get('cancelled')),
             'heading': hdg, 'altitude': fl.get('altitude'), 'groundspeed': fl.get('groundspeed'),
             'track': pts,
         }
@@ -174,13 +185,14 @@ def main():
         except Exception:
             prev = {}
     legs = dict(prev.get('legs') or {})
-    key = active_leg(now)
+    key = active_leg(now, legs)
     cfg = LEGS[key]
     old = legs.get(key)
 
     changed = False
     msg = ''
-    if old and old.get('status') == 'landed' and old.get('times', {}).get('landingActual'):
+    if old and old.get('status') == 'landed' and old.get('times', {}).get('landingActual') and \
+            (old.get('times', {}).get('gateArrivalActual') or now - old['times']['landingActual'] > 2 * 3600):
         msg = 'leg %s already landed; idle' % key
     else:
         new = None

@@ -107,11 +107,8 @@ console.log('Live mode with the real fetched track (fixture)');
   landedData.legs.out.times.landing = 1796307300;
   T.setTrack(landedData);
   var ln = T.getMapState(1796307400 * 1000);
-  eq('landed phase', ln.phase, 'at_sin');
-  eq('landed label', ln.label, 'Landed in Singapore');
+  eq('after outbound landed, map switches to return leg', ln.leg, 'ret');
   check('landed plane at Changi', Math.abs(ln.lat - T.SIN.lat) < 1e-6 && Math.abs(ln.lon - T.SIN.lon) < 1e-6);
-  check('landed keeps full flown track', ln.track.length > 100);
-  eq('landed no dashed remainder', ln.remaining.length, 0);
   eq('status headline landed', T.getStatus(1796307400 * 1000).outbound.headline, 'Landed in Singapore');
   eq('stay day 1', T.getStatus(1796307400 * 1000).stay.day, 1);
 
@@ -120,6 +117,75 @@ console.log('Live mode with the real fetched track (fixture)');
   late.legs.out.lastFix.ts = 1796307400;
   T.setTrack(late);
   eq('still airborne when data fresh past eta', T.getStatus(1796307500 * 1000).outbound.headline, 'In the air');
+  T.setTrack(null);
+})();
+
+
+console.log('Return dashboard');
+(function () {
+  var base = JSON.parse(fs.readFileSync('/tmp/track-ret.json', 'utf8'));
+  T.setTrack(base);
+  var now = Date.UTC(2026, 11, 22, 9, 35, 0); /* 22:35 NZDT 22 Dec */
+  var r = T.getReturn(now);
+  eq('waiting phase', r.phase, 'waiting');
+  eq('waiting status', r.statusText, 'Waiting to depart');
+  eq('countdown label', r.countdownLabel, 'Departs in');
+  eq('countdown value', r.countdownValue, '5 hours');
+  eq('dep SGT', r.depSGT, '10:35 pm SGT');
+  eq('dep NZDT', r.depNZDT, '3:35 am NZDT');
+  eq('arr NZDT', r.arrNZDT, '1:25 pm NZDT');
+  eq('arr SGT', r.arrSGT, '8:25 am SGT');
+  eq('pickup window', r.pickup, '2:10 pm – 2:25 pm NZDT');
+  eq('on schedule', r.delayNote, 'On schedule');
+  var m = T.getMapState(now);
+  eq('map shows return leg', m.leg, 'ret');
+  eq('plane waiting at Singapore', m.phase, 'at_sin');
+  check('plane at Changi coords', Math.abs(m.lat - T.SIN.lat) < 1e-9 && Math.abs(m.lon - T.SIN.lon) < 1e-9);
+  check('planned route drawn', m.remaining.length > 10);
+  var last = m.remaining[m.remaining.length - 1];
+  check('planned route ends at Auckland', Math.abs(last.lat - T.AKL.lat) < 1e-6 && Math.abs(last.lon - T.AKL.lon) < 1e-6);
+  eq('no flown track before departure', m.track.length, 0);
+
+  /* airborne, delayed arrival by 30 min */
+  var air = JSON.parse(JSON.stringify(base));
+  air.legs.ret.status = 'airborne';
+  air.legs.ret.times.gateDepartureActual = 1797950100 + 600;
+  air.legs.ret.times.takeoff = 1797950700;
+  air.legs.ret.times.landing = 1797984900 + 1800;
+  air.legs.ret.times.gateArrival = 1797985500 + 1800;
+  air.legs.ret.heading = 130;
+  air.legs.ret.track = [[1.3, 104.2, 1797951000], [-5.0, 119.5, 1797960000], [-10.0, 130.0, 1797969000]];
+  air.legs.ret.lastFix = { lat: -10.0, lon: 130.0, ts: 1797969000 };
+  T.setTrack(air);
+  var t2 = 1797969100 * 1000;
+  var r2 = T.getReturn(t2);
+  eq('airborne phase', r2.phase, 'airborne');
+  eq('airborne status', r2.statusText, 'In the air');
+  eq('countdown to landing', r2.countdownLabel, 'Lands in');
+  eq('arrival shifted', r2.arrNZDT, '1:55 pm NZDT');
+  eq('pickup shifted', r2.pickup, '2:40 pm – 2:55 pm NZDT');
+  check('delay note mentions later arrival', r2.delayNote.indexOf('later') >= 0, r2.delayNote);
+  var m2 = T.getMapState(t2);
+  eq('map live source', m2.source, 'live');
+  check('plane at latest fix', Math.abs(m2.lat + 10.0) < 1e-9 && Math.abs(m2.lon - 130.0) < 1e-9);
+  eq('flown track drawn', m2.track.length, 3);
+  check('remaining ends at Auckland', Math.abs(m2.remaining[m2.remaining.length - 1].lon - T.AKL.lon) < 1e-6);
+
+  /* landed */
+  var ld = JSON.parse(JSON.stringify(air));
+  ld.legs.ret.status = 'landed';
+  ld.legs.ret.times.landingActual = 1797984900 + 1200;
+  ld.legs.ret.times.landing = 1797984900 + 1200;
+  ld.legs.ret.times.gateArrivalActual = 1797985500 + 1200;
+  ld.legs.ret.times.gateArrival = 1797985500 + 1200;
+  T.setTrack(ld);
+  var r3 = T.getReturn((1797985500 + 2400) * 1000);
+  eq('landed phase', r3.phase, 'landed');
+  eq('landed headline', r3.headline, 'The kids are home!');
+  eq('pickup from actual gate arrival', r3.pickup, '2:30 pm – 2:45 pm NZDT');
+  var m3 = T.getMapState((1797985500 + 2400) * 1000);
+  eq('landed map phase', m3.phase, 'at_akl');
+  check('landed plane at Auckland', Math.abs(m3.lat - T.AKL.lat) < 1e-9);
   T.setTrack(null);
 })();
 

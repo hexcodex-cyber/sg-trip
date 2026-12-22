@@ -284,7 +284,17 @@
   function remainingPath(legKey, pos, to) {
     var chain = [pos];
     var i, w;
-    if (legKey === 'out') {
+    if (legKey === 'ret' && live.out && live.out.track && live.out.track.length > 1) {
+      var ot = live.out.track;
+      for (i = ot.length - 1; i >= 0; i--) {
+        if (ot[i][1] > pos.lon + 0.3 || (i === 0)) {
+          if (i === 0 && !(ot[i][1] > pos.lon + 0.3)) continue;
+          chain.push({ lat: ot[i][0], lon: ot[i][1] });
+        }
+      }
+      /* drop the outbound's first point (Auckland) - destination appended below */
+      if (chain.length > 1) chain.pop();
+    } else if (legKey === 'out') {
       for (i = 0; i < PLAN_OUT.length; i++) {
         w = PLAN_OUT[i];
         if (w.lon < pos.lon - 0.3) chain.push(w);
@@ -306,7 +316,8 @@
   function getMapState(now, liveFix) {
     if (typeof now !== 'number') now = getNow();
     var E = effective();
-    var legKey = (now >= RET_DEP - 3 * 3600000) ? 'ret' : 'out';
+    /* Return dashboard: once the outbound has landed (or we are within 3 days of the return) show the return leg. */
+    var legKey = (now >= RET_DEP - 72 * 3600000 || (live.out && live.out.status === 'landed') || live.ret) ? 'ret' : 'out';
     var leg = live[legKey];
     var from = legKey === 'out' ? AKL : SIN;
     var to = legKey === 'out' ? SIN : AKL;
@@ -363,7 +374,7 @@
       label = (legKey === 'out') ? 'Landed in Singapore' : 'Back in Auckland';
       if (source === 'estimated') label += ' (estimated)';
     } else if (!airborne) {
-      label = (legKey === 'out') ? 'Still in Auckland' : 'In Singapore';
+      label = (legKey === 'out') ? 'Still in Auckland' : 'Waiting to depart · Singapore';
     } else if (source === 'live') {
       stale = (now - fixTs) > FRESH_MS;
       label = (stale ? 'Last known position' : 'Live') + ' · updated ' + formatTimeAt(fixTs, NZDT) + ' NZDT';
@@ -390,6 +401,141 @@
       to: to,
       track: track,
       remaining: remaining
+    };
+  }
+
+
+  /* ---- return dashboard ------------------------------------------------ */
+
+  function fmtBoth(ms) {
+    return formatTimeAt(ms, NZDT) + ' NZDT · ' + formatTimeAt(ms, SGT) + ' SGT';
+  }
+
+  function dayLabel(ms, offset) {
+    var p = partsInOffset(ms, offset);
+    return WEEKDAYS[p.weekday].slice(0, 3) + ' ' + p.date + ' ' + MONTHS[p.month].slice(0, 3);
+  }
+
+  function roundMin(ms) { return Math.round(ms / 60000) * 60000; }
+
+  function getReturn(now) {
+    if (typeof now !== 'number') now = getNow();
+    var leg = live.ret;
+    var tm = (leg && leg.times) ? leg.times : {};
+    var sec = function (v) { return v ? v * 1000 : 0; };
+
+    var depSched = RET_DEP;
+    var depActual = sec(tm.gateDepartureActual);
+    var depEst = sec(tm.gateDeparture) || depSched;
+    var dep = depActual || depEst;
+
+    var arrSched = RET_ARR;                                   /* gate arrival 13:25 NZDT */
+    var arrGateActual = sec(tm.gateArrivalActual);
+    var arrGate = arrGateActual || sec(tm.gateArrival) || (sec(tm.landing) ? sec(tm.landing) + 10 * 60000 : arrSched);
+    var wheelsActual = sec(tm.landingActual);
+
+    var landed = false;
+    if (leg && leg.status === 'landed') landed = true;
+    else if (wheelsActual) landed = true;
+    else if (!(leg && (leg.status === 'airborne' || leg.status === 'scheduled')) && now >= arrGate) landed = true;
+    else if (leg && leg.status === 'airborne' && now >= arrGate + 45 * 60000 && now - lastFixTs(leg) > FRESH_MS) landed = true;
+
+    var departed = false;
+    if (!landed) {
+      if (leg && (leg.status === 'airborne' || leg.status === 'landed')) departed = true;
+      else if (depActual) departed = true;
+      else if (legPoints(leg).length > 0) departed = true;
+      else if (!leg && now >= depSched + 20 * 60000) departed = true;   /* no data: assume schedule */
+    }
+    if (landed) departed = true;
+
+    var phase = landed ? 'landed' : (departed ? 'airborne' : 'waiting');
+    var statusText = landed ? 'Landed in Auckland' : (departed ? 'In the air' : 'Waiting to depart');
+    if (!landed && depActual && !(leg && leg.status === 'airborne')) statusText = 'Departed the gate';
+
+    var cancelled = !!(leg && leg.cancelled);
+
+    /* countdown */
+    var cdLabel, cdValue, cdSub = '';
+    if (landed) {
+      cdLabel = 'Arrived';
+      cdValue = 'Welcome home!';
+      cdSub = 'Landed ' + formatTimeAt(wheelsActual || arrGate, NZDT) + ' NZDT';
+    } else if (!departed) {
+      cdLabel = 'Departs in';
+      cdValue = dep > now ? formatDuration(dep - now) : 'Any moment now';
+      cdSub = 'Leaves Changi ' + formatTimeAt(dep, SGT) + ' SGT (' + formatTimeAt(dep, NZDT) + ' NZDT)';
+    } else {
+      cdLabel = 'Lands in';
+      var landAt = sec(tm.landing) || (arrGate - 10 * 60000);
+      cdValue = landAt > now ? formatDuration(landAt - now) : 'Landing shortly';
+      cdSub = 'Due at the gate ' + formatTimeAt(arrGate, NZDT) + ' NZDT (' + formatTimeAt(arrGate, SGT) + ' SGT)';
+    }
+
+    /* delay note */
+    var delayNote = '';
+    if (!departed && depEst - depSched >= 5 * 60000) delayNote = 'Departure delayed by about ' + formatDuration(depEst - depSched);
+    else if (!departed && depSched - depEst >= 5 * 60000) delayNote = 'Departure earlier than scheduled';
+    if (arrGate - arrSched >= 5 * 60000) delayNote = (delayNote ? delayNote + ' · ' : '') + 'Arrival about ' + formatDuration(arrGate - arrSched) + ' later than scheduled';
+    else if (arrSched - arrGate >= 5 * 60000) delayNote = (delayNote ? delayNote + ' · ' : '') + 'Arrival about ' + formatDuration(arrSched - arrGate) + ' earlier than scheduled';
+    if (!delayNote) delayNote = leg ? 'On schedule' : '';
+    if (cancelled) delayNote = 'Flight cancelled — check with the airline';
+
+    /* pickup: 45–60 minutes after arriving at the gate */
+    var pickBase = arrGateActual || arrGate;
+    var pickFrom = roundMin(pickBase + 45 * 60000);
+    var pickTo = roundMin(pickBase + 60 * 60000);
+    var pickup = formatTimeAt(pickFrom, NZDT) + ' – ' + formatTimeAt(pickTo, NZDT) + ' NZDT';
+
+    var progress = 0;
+    if (landed) progress = 1;
+    else if (departed) {
+      var t0 = sec(tm.takeoff) || dep;
+      var t1 = sec(tm.landing) || (arrGate - 10 * 60000);
+      progress = clamp01((now - t0) / (t1 - t0));
+      var pts = legPoints(leg);
+      if (pts.length > 1) {
+        /* progress by distance along track is not needed; time-based is fine */
+      }
+    }
+
+    var dataNote;
+    if (leg && leg.fetched) {
+      dataNote = 'Flight data from ' + (leg.source || 'FlightAware') + ', checked ' + formatTimeAt(leg.fetched * 1000, NZDT) + ' NZDT';
+    } else {
+      dataNote = 'Using the published schedule';
+    }
+
+    return {
+      phase: phase,
+      statusText: statusText,
+      headline: landed ? 'The kids are home!' : 'The kids are coming home',
+      departed: departed,
+      landed: landed,
+      cancelled: cancelled,
+      countdownLabel: cdLabel,
+      countdownValue: cdValue,
+      countdownSub: cdSub,
+      delayNote: delayNote,
+      depSched: depSched,
+      dep: dep,
+      depDay: dayLabel(dep, SGT) + ' (Singapore) · ' + dayLabel(dep, NZDT) + ' (Auckland)',
+      depSGT: formatTimeAt(dep, SGT) + ' SGT',
+      depNZDT: formatTimeAt(dep, NZDT) + ' NZDT',
+      depActual: !!depActual,
+      arrSched: arrSched,
+      arr: arrGate,
+      arrDay: dayLabel(arrGate, NZDT) + ' (Auckland) · ' + dayLabel(arrGate, SGT) + ' (Singapore)',
+      arrNZDT: formatTimeAt(arrGate, NZDT) + ' NZDT',
+      arrSGT: formatTimeAt(arrGate, SGT) + ' SGT',
+      arrActual: !!arrGateActual,
+      pickup: pickup,
+      pickupFrom: pickFrom,
+      pickupTo: pickTo,
+      progress: progress,
+      showProgress: departed && !landed,
+      dataNote: dataNote,
+      hasLive: !!leg
     };
   }
 
@@ -524,6 +670,7 @@
     getStatus: getStatus,
     getMapState: getMapState,
     setTrack: setTrack,
+    getReturn: getReturn,
     mercY: mercY,
     interpolate: interpolate,
     bearing: bearing,

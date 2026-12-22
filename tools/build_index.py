@@ -40,8 +40,8 @@ ap.append('<circle cx="%.1f" cy="%.1f" r="11" fill="#fff8ec" stroke="#f0c75e" st
           % (x, y, x - 22, y + 34))
 x, y = pt(*SIN)
 ap.append('<circle cx="%.1f" cy="%.1f" r="11" fill="#fff8ec" stroke="#f0c75e" stroke-width="4"/>'
-          '<text x="%.1f" y="%.1f" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="bold" fill="#fff8ec" stroke="#10202e" stroke-width="6" paint-order="stroke" text-anchor="start">Singapore</text>'
-          % (x, y, x + 18, y - 22))
+          '<text x="%.1f" y="%.1f" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="bold" fill="#fff8ec" stroke="#10202e" stroke-width="6" paint-order="stroke" text-anchor="middle">Singapore</text>'
+          % (x, y, x + 10, y - 30))
 airports_svg = ''.join(ap)
 
 out = (tpl.replace('__W__', '%g' % frag['W']).replace('__H__', '%g' % frag['H'])

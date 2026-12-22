@@ -62,7 +62,7 @@
       if (map.source === 'live' && !map.stale && map.phase.indexOf('airborne') === 0) cls += ' map-badge-live';
       else if (map.stale || map.source === 'estimated') cls += ' map-badge-est';
       badge.className = cls;
-      badge.innerHTML = map.label + '<span class="map-where"> · ' + map.where + '</span>';
+      badge.innerHTML = map.label + ((map.label.indexOf(map.where) >= 0 || map.where.indexOf('in ') === 0) ? '' : '<span class="map-where"> · ' + map.where + '</span>');
     }
     var legend = document.getElementById('map-legend');
     if (legend) {

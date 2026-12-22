@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="900">
+  <meta http-equiv="refresh" content="300">
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Flight status and live route map for a family trip between Auckland and Singapore.">
-  <title>Singapore Trip — Flight Status</title>
+  <title>Coming Home — SQ 285 Return Dashboard</title>
   <style type="text/css">
     html, body { margin: 0; padding: 0; }
     body {
@@ -88,6 +88,29 @@
     .hidden { display: none; }
     .noscript { text-align: center; color: #f0c75e; font-size: 22px; padding: 12px; }
 
+
+    .hero { overflow: hidden; margin-bottom: 10px; }
+    .hero-status, .hero-count, .hero-clocks {
+      -webkit-box-sizing: border-box; box-sizing: border-box;
+      float: left; background: #24182e; border: 1px solid #4a3554; padding: 8px 18px 10px 18px; height: 128px;
+    }
+    .hero-status { width: 30%; }
+    .hero-count { width: 36%; margin-left: 1%; }
+    .hero-clocks { width: 32%; margin-left: 1%; padding: 8px 12px; }
+    .hero-label { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 14px; letter-spacing: 0.2em; text-transform: uppercase; color: #f0c75e; }
+    .hero-big { margin: 2px 0 0 0; font-size: 46px; line-height: 1.1; color: #fff8ec; }
+    .hero-gold { color: #f0c75e; font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 44px; }
+    .hero-note { margin: 2px 0 0 0; font-size: 18px; color: #e8dcc8; }
+    .mini-clock { float: left; width: 50%; text-align: center; }
+    .mini-clock .clock-time { font-size: 44px; }
+    .mini-clock .clock-date { font-size: 14px; margin: 2px 0 0 0; color: #e8dcc8; }
+    .clock-zone { font-size: 12px; color: #c9b8a0; letter-spacing: 0.1em; }
+    h1 { font-size: 40px; }
+    .sep { color: #c9b8a0; }
+    .pickup { border-color: #f0c75e; }
+    .pickup-time { color: #f0c75e !important; font-size: 32px !important; }
+    .secondary { margin: 4px 2px 0 2px; font-size: 15px; color: #a89888; font-family: Arial, Helvetica, sans-serif; }
+    .side-col .panel { margin-bottom: 8px; }
     @media screen and (max-width: 1000px) {
       .page { padding: 12px 14px; }
       .map-col, .side-col { float: none; width: auto; }
@@ -99,6 +122,9 @@
       .map-legend { font-size: 13px; }
       .clock-time { font-size: 44px; }
       .headline { font-size: 36px; }
+      .hero-status, .hero-count, .hero-clocks { float: none; width: auto; height: auto; margin: 0 0 8px 0; }
+      .hero-big { font-size: 36px; }
+      .hero-gold { font-size: 34px; }
     }
   </style>
 </head>
@@ -106,27 +132,52 @@
   <div class="page">
     <div class="top">
       <div class="brand">
-        <p class="kicker">Family trip</p>
-        <h1>Singapore</h1>
+        <p class="kicker">Singapore Airlines SQ 285 · Changi Terminal 3 → Auckland International</p>
+        <h1 id="headline">The kids are coming home</h1>
       </div>
       <div class="share">
         <div class="url-block">
           <p class="url-label">Open on the TV</p>
           <p class="url">hexcodex-cyber.github.io/sg-trip</p>
         </div>
-        <img src="qr.png" width="72" height="72" alt="QR code for this page">
+        <img src="qr.png" width="64" height="64" alt="QR code for this page">
       </div>
     </div>
 
     <noscript>
-      <p class="noscript">This page needs JavaScript for live clocks, status and the map. Outbound NZ 280 left Auckland at 5:30 pm Thursday 3 December (NZDT) and lands in Singapore around 10:16 pm (SGT). Return SQ 285 leaves Singapore 10:35 pm Tuesday 22 December and lands Auckland 1:25 pm Wednesday 23 December.</p>
+      <p class="noscript">This page needs JavaScript for live clocks, status and the map. SQ 285 leaves Singapore 10:35 pm Tuesday 22 December (SGT) and is due at Auckland 1:25 pm Wednesday 23 December (NZDT).</p>
     </noscript>
+
+    <div class="hero">
+      <div class="hero-status">
+        <p class="hero-label">Status</p>
+        <p class="hero-big" id="ret-status">Waiting to depart</p>
+        <p class="hero-note" id="ret-delay"></p>
+      </div>
+      <div class="hero-count">
+        <p class="hero-label" id="cd-label">Departs in</p>
+        <p class="hero-big hero-gold" id="cd-value">--</p>
+        <p class="hero-note" id="cd-sub"></p>
+      </div>
+      <div class="hero-clocks">
+        <div class="mini-clock">
+          <p class="clock-city">Auckland <span class="clock-zone">NZDT</span></p>
+          <p class="clock-time" id="nz-time">--:--</p>
+          <p class="clock-date" id="nz-date"></p>
+        </div>
+        <div class="mini-clock">
+          <p class="clock-city">Singapore <span class="clock-zone">SGT</span></p>
+          <p class="clock-time" id="sg-time">--:--</p>
+          <p class="clock-date" id="sg-date"></p>
+        </div>
+      </div>
+    </div>
 
     <div class="main">
       <div class="map-col">
         <div class="map-card">
           <div class="route-map" id="route-map">
-            <svg viewBox="0 0 1600 1114.8" xmlns="http://www.w3.org/2000/svg" version="1.1" aria-label="Map of the flight from Auckland to Singapore">
+            <svg viewBox="0 0 1600 1114.8" xmlns="http://www.w3.org/2000/svg" version="1.1" aria-label="Map of the flight from Singapore to Auckland">
               <rect x="0" y="0" width="1600" height="1114.8" fill="#10202e"/>
               <path d="M76.2,0V1114.8M266.7,0V1114.8M457.1,0V1114.8M647.6,0V1114.8M838.1,0V1114.8M1028.6,0V1114.8M1219.0,0V1114.8M1409.5,0V1114.8M0,985.5H1600.0M0,752.4H1600.0M0,541.8H1600.0M0,344.3H1600.0M0,152.9H1600.0" fill="none" stroke="#2b4156" stroke-width="1.5"/>
               <g fill="#5d6f5a" stroke="#8aa088" stroke-width="1" stroke-linejoin="round">
@@ -136,60 +187,44 @@
               <circle cx="1051.6" cy="839.3" r="5" fill="#cfe3d0" stroke="#10202e" stroke-width="1.5"/><text x="1063.6" y="844.3" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#d6e6d6" text-anchor="start">Sydney</text><circle cx="1086.3" cy="697.4" r="5" fill="#cfe3d0" stroke="#10202e" stroke-width="1.5"/><text x="1098.3" y="702.4" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#d6e6d6" text-anchor="start">Brisbane</text><circle cx="948.0" cy="480.0" r="5" fill="#cfe3d0" stroke="#10202e" stroke-width="1.5"/><text x="960.0" y="485.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#d6e6d6" text-anchor="start">Cairns</text><circle cx="663.6" cy="392.1" r="5" fill="#cfe3d0" stroke="#10202e" stroke-width="1.5"/><text x="663.6" y="380.1" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#d6e6d6" text-anchor="middle">Darwin</text><circle cx="378.3" cy="795.7" r="5" fill="#cfe3d0" stroke="#10202e" stroke-width="1.5"/><text x="378.3" y="783.7" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#d6e6d6" text-anchor="middle">Perth</text><circle cx="206.7" cy="271.2" r="5" fill="#cfe3d0" stroke="#10202e" stroke-width="1.5"/><text x="206.7" y="259.2" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#d6e6d6" text-anchor="middle">Jakarta</text><circle cx="445.9" cy="251.1" r="5" fill="#cfe3d0" stroke="#10202e" stroke-width="1.5"/><text x="445.9" y="239.1" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#d6e6d6" text-anchor="middle">Makassar</text>
               <polyline id="plan-line" fill="none" stroke="#fff8ec" stroke-width="5" stroke-dasharray="18 14" stroke-linecap="butt" stroke-linejoin="round" opacity="0.9" points=""/>
               <polyline id="track-line" fill="none" stroke="#ffd45e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" points=""/>
-              <circle cx="1500.8" cy="912.7" r="11" fill="#fff8ec" stroke="#f0c75e" stroke-width="4"/><text x="1478.8" y="946.7" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="bold" fill="#fff8ec" stroke="#10202e" stroke-width="6" paint-order="stroke" text-anchor="end">Auckland</text><circle cx="152.2" cy="126.9" r="11" fill="#fff8ec" stroke="#f0c75e" stroke-width="4"/><text x="170.2" y="104.9" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="bold" fill="#fff8ec" stroke="#10202e" stroke-width="6" paint-order="stroke" text-anchor="start">Singapore</text>
+              <circle cx="1500.8" cy="912.7" r="11" fill="#fff8ec" stroke="#f0c75e" stroke-width="4"/><text x="1478.8" y="946.7" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="bold" fill="#fff8ec" stroke="#10202e" stroke-width="6" paint-order="stroke" text-anchor="end">Auckland</text><circle cx="152.2" cy="126.9" r="11" fill="#fff8ec" stroke="#f0c75e" stroke-width="4"/><text x="162.2" y="96.9" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="bold" fill="#fff8ec" stroke="#10202e" stroke-width="6" paint-order="stroke" text-anchor="middle">Singapore</text>
               <g id="plane" transform="translate(0,0) rotate(0) scale(1.5)">
                 <polygon points="0,-24 7,-5 20,3 20,9 7,5 6,16 12,20 12,24 0,20 -12,24 -12,20 -6,16 -7,5 -20,9 -20,3 -7,-5" fill="#ff5d4a" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
               </g>
             </svg>
           </div>
-          <div class="map-badge" id="map-badge">Estimated position</div>
+          <div class="map-badge" id="map-badge">Waiting to depart · Singapore</div>
           <div class="map-legend" id="map-legend">&nbsp;</div>
         </div>
       </div>
 
       <div class="side-col">
-        <div class="clock-row">
-          <div class="clock-label"><p class="clock-city">Auckland</p><p class="clock-zone">NZDT · UTC+13</p></div>
-          <div class="clock-main"><p class="clock-time" id="nz-time">--:--</p><p class="clock-date" id="nz-date"></p></div>
-        </div>
-        <div class="clock-row">
-          <div class="clock-label"><p class="clock-city">Singapore</p><p class="clock-zone">SGT · UTC+8</p></div>
-          <div class="clock-main"><p class="clock-time" id="sg-time">--:--</p><p class="clock-date" id="sg-date"></p></div>
-        </div>
-
-        <div class="status-card" id="outbound-card">
-          <p class="flight-kicker" id="out-kicker">Outbound · NZ 280 (SQ 4280) · Boeing 787-9</p>
-          <h2 class="headline" id="out-headline">Flight status</h2>
-          <p class="detail" id="out-detail"></p>
-          <div class="progress-wrap hidden" id="out-progress-wrap">
-            <div class="bar-labels"><span class="bar-from">Auckland</span><span class="bar-to">Singapore</span></div>
-            <div class="bar"><div class="bar-fill" id="out-fill"></div></div>
-            <p class="remaining" id="out-remaining"></p>
-          </div>
-        </div>
-
         <div class="panel">
-          <h2>In Singapore</h2>
-          <p class="panel-title" id="stay-title">Twenty days in Singapore</p>
-          <p id="stay-detail">3 to 22 December 2026.</p>
+          <h2>Departure · Changi Terminal 3</h2>
+          <p class="panel-title"><span id="dep-sgt">10:35 pm SGT</span> <span class="sep">·</span> <span id="dep-nzdt">3:35 am NZDT</span></p>
+          <p id="dep-day">Tue 22 Dec (Singapore) · Wed 23 Dec (Auckland)</p>
         </div>
         <div class="panel">
-          <h2 id="home-kicker">Return · SQ 285</h2>
-          <p class="panel-title" id="home-title">Coming home</p>
-          <p id="home-detail"></p>
-          <div class="progress-wrap hidden" id="home-progress-wrap" style="margin: 0;">
-            <div class="bar"><div class="bar-fill" id="home-fill"></div></div>
+          <h2>Arrival · Auckland International</h2>
+          <p class="panel-title"><span id="arr-nzdt">1:25 pm NZDT</span> <span class="sep">·</span> <span id="arr-sgt">8:25 am SGT</span></p>
+          <p id="arr-day">Wed 23 Dec</p>
+          <div class="progress-wrap hidden" id="ret-progress-wrap" style="margin: 8px 0 0 0;">
+            <div class="bar-labels"><span class="bar-from">Singapore</span><span class="bar-to">Auckland</span></div>
+            <div class="bar"><div class="bar-fill" id="ret-fill"></div></div>
           </div>
         </div>
+        <div class="panel pickup">
+          <h2>Suggested pickup · Auckland International</h2>
+          <p class="panel-title pickup-time" id="pickup">2:10 pm – 2:25 pm NZDT</p>
+          <p>About 45–60 minutes after arrival, to clear arrivals, bags and biosecurity.</p>
+        </div>
+        <p class="secondary" id="outbound-note">Earlier: flew Auckland → Singapore on Thursday 3 December and landed safely.</p>
       </div>
     </div>
 
     <div class="foot">
       <div class="foot-links">
-        Live tracking:
-        <a href="https://www.flightaware.com/live/flight/SIA4280/history/20261203/0415Z/NZAA/WSSS">Outbound NZ 280 / SQ 4280</a>
-        ·
-        <a href="https://www.flightaware.com/live/flight/SIA285">Return SQ 285</a>
+        Live tracking: <a href="https://www.flightaware.com/live/flight/SIA285">SQ 285 on FlightAware</a>
       </div>
       <div class="foot-note" id="updated">Updates itself every few minutes.</div>
     </div>
@@ -210,52 +245,40 @@
         node.className = classes.replace(/  +/g, ' ').replace(/^ | $/g, '');
       }
       function renderClock(prefix, parts) {
-        var t = TripStatus.formatTime12(parts.hours, parts.minutes, parts.seconds, true);
-        setText(prefix + '-time', t.clock + '<span class="clock-ampm"> ' + t.ampm + '</span>');
+        var tm = TripStatus.formatTime12(parts.hours, parts.minutes, parts.seconds, false);
+        setText(prefix + '-time', tm.clock + '<span class="clock-ampm"> ' + tm.ampm + '</span>');
         setText(prefix + '-date', TripStatus.formatDateLong(parts));
       }
-      function pct(progress) { return Math.round(progress * 1000) / 10 + '%'; }
-
       function tick() {
         if (!window.TripStatus) return;
         var status = TripStatus.getStatus();
         renderClock('nz', status.clocks.auckland);
         renderClock('sg', status.clocks.singapore);
-
-        var out = status.outbound;
-        setText('out-headline', out.headline);
-        setText('out-detail', out.detail);
-        show('out-progress-wrap', out.showProgress);
-        if (out.showProgress) {
-          var fill = el('out-fill');
-          if (fill) fill.style.width = pct(out.progress);
-          setText('out-remaining', out.remainingLabel);
+        var r = TripStatus.getReturn();
+        setText('headline', r.headline);
+        setText('ret-status', r.statusText);
+        setText('ret-delay', r.delayNote);
+        setText('cd-label', r.countdownLabel);
+        setText('cd-value', r.countdownValue);
+        setText('cd-sub', r.countdownSub);
+        setText('dep-sgt', r.depSGT);
+        setText('dep-nzdt', r.depNZDT);
+        setText('dep-day', r.depDay + (r.depActual ? ' · departed' : ''));
+        setText('arr-nzdt', r.arrNZDT);
+        setText('arr-sgt', r.arrSGT);
+        setText('arr-day', r.arrDay + (r.arrActual ? ' · arrived' : ''));
+        setText('pickup', r.pickup);
+        show('ret-progress-wrap', r.showProgress);
+        if (r.showProgress) {
+          var fill = el('ret-fill');
+          if (fill) fill.style.width = Math.round(r.progress * 1000) / 10 + '%';
         }
-
-        var stay = status.stay;
-        if (stay.phase === 'there') {
-          setText('stay-title', stay.label);
-          setText('stay-detail', 'From 3 to 22 December.');
-        } else if (stay.phase === 'upcoming') {
-          setText('stay-title', 'Twenty days in Singapore');
-          setText('stay-detail', stay.label);
-        } else {
-          setText('stay-title', stay.label);
-          setText('stay-detail', '');
-        }
-
-        var home = status.home;
-        setText('home-title', home.headline);
-        setText('home-detail', home.detail);
-        show('home-progress-wrap', home.showProgress);
-        if (home.showProgress) {
-          var hfill = el('home-fill');
-          if (hfill) hfill.style.width = pct(home.progress);
-        }
-        setText('updated', 'Clocks tick every second · map data refreshes about every 5 minutes');
+        setText('updated', r.dataNote + ' · refreshes automatically');
       }
       tick();
       setInterval(tick, 1000);
+      /* reload track-driven view soon after track.json arrives */
+      setInterval(tick, 15000);
     })();
   </script>
 </body>
