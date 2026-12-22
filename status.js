@@ -27,7 +27,7 @@
   var SIN = { lat: 1.364, lon: 103.991, name: 'Singapore' };
 
   /* Web Mercator view of the AKL–SIN corridor. MUST match tools/make_map.py. */
-  var MAP = { west: 96, east: 180, south: -45, north: 8, width: 1600, height: 1114.8 };
+  var MAP = { west: 96, east: 183, south: -51.5, north: 8, width: 1600, height: 1256.2 };
 
   /* Filed route AKL -> SIN waypoints with known coordinates (FlightAware flight plan:
      16S140E ... MKS ... 0143S11122E ... Changi). Used only for the dashed planned path. */
