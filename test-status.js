@@ -192,6 +192,57 @@ console.log('Return dashboard');
   T.setTrack(null);
 })();
 
+console.log('Airborne return south of the outbound route: planned path goes on to Auckland, no hook north');
+(function () {
+  var data;
+  try { data = JSON.parse(fs.readFileSync('/tmp/track-ret.json', 'utf8')); } catch (e) { data = {}; }
+  if (!data.legs || !(data.legs.out && data.legs.out.track && data.legs.out.track.length > 1)) {
+    /* Build an airborne return fixture from the outbound fixture. */
+    data = JSON.parse(fs.readFileSync(__dirname + '/tests/fixture-track.json', 'utf8'));
+    data.legs.out.status = 'landed';
+  }
+  var live = JSON.parse(JSON.stringify(data));
+  live.legs.ret = live.legs.ret || {};
+  live.legs.ret.status = 'airborne';
+  live.legs.ret.heading = 133;
+  /* Real SQ 285 positions, 23 Dec 2026: south-east over Western Australia, ~1100 km south of the outbound track. */
+  live.legs.ret.track = [[1.362, 103.999, 1797952025], [-8.867, 115.273, 1797959133], [-15.263, 121.693, 1797962925],
+    [-18.349, 125.1, 1797964783], [-20.572, 127.659, 1797966134]];
+  live.legs.ret.lastFix = { lat: -20.572, lon: 127.659, ts: 1797966134 };
+  live.legs.ret.times = live.legs.ret.times || {};
+  T.setTrack(live);
+  var m = T.getMapState((1797966134 + 120) * 1000);
+  eq('airborne return leg', m.leg, 'ret');
+  eq('airborne return phase', m.phase, 'airborne_home');
+  var rem = m.remaining;
+  check('remaining starts at plane', Math.abs(rem[0].lat + 20.572) < 1e-6 && Math.abs(rem[0].lon - 127.659) < 1e-6);
+  var end = rem[rem.length - 1];
+  check('remaining ends at Auckland', Math.abs(end.lat - T.AKL.lat) < 1e-6 && Math.abs(end.lon - T.AKL.lon) < 1e-6);
+  var maxLat = -90, back = false, i;
+  for (i = 0; i < rem.length; i++) {
+    if (rem[i].lat > maxLat) maxLat = rem[i].lat;
+    if (i > 0 && rem[i].lon < rem[i - 1].lon - 1e-6) back = true;
+  }
+  check('remaining path does not go north of the plane', maxLat <= m.lat + 0.05, 'northernmost ' + maxLat.toFixed(2) + ' vs plane ' + m.lat);
+  check('remaining path does not go back west', !back);
+  check('remaining path heads south-east (direction of travel)', rem[1].lat < m.lat && rem[1].lon > m.lon,
+    rem[1].lat + ',' + rem[1].lon);
+  eq('badge says over Australia while over Western Australia', m.where, 'over Australia');
+  eq('describeWhere -20.57,127.66', T.describeWhere(-20.572, 127.659, ''), 'over Australia');
+
+  /* Before departure the planned Singapore -> Auckland line still follows the outbound route (unchanged). */
+  var pre = JSON.parse(JSON.stringify(data));
+  pre.legs.ret = {};
+  pre.legs.out.status = 'landed';
+  T.setTrack(pre);
+  var mp = T.getMapState(Date.UTC(2026, 11, 22, 9, 35, 0));
+  eq('pre-departure phase', mp.phase, 'at_sin');
+  var north = -90;
+  for (i = 0; i < mp.remaining.length; i++) if (mp.remaining[i].lat > north) north = mp.remaining[i].lat;
+  check('pre-departure planned route still follows outbound track via northern Australia', mp.remaining.length > 100 && north > -1.5, mp.remaining.length + ' ' + north);
+  T.setTrack(null);
+})();
+
 console.log('');
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

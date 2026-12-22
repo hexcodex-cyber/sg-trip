@@ -208,6 +208,14 @@
     if (lon >= 141 && lat > -22) return 'over Cape York';
     if (lon >= 138 && lat > -20) return 'over the Gulf of Carpentaria';
     if (lon >= 129 && lat < -12) return 'over Australia';
+    /* North-west Australia lies west of 129E too (e.g. the Kimberley, about 122-129E,
+       south of roughly 16-18S). Without this it fell through to 'over Indonesia'. */
+    if (lon >= 123.5 && lon < 129 && lat <= -17) return 'over Australia';
+    if (lon >= 121 && lon < 123.5 && lat <= -18.5) return 'over Australia';
+    if (lon >= 118 && lon < 121 && lat <= -20) return 'over Australia';
+    if (lon >= 114.5 && lon < 118 && lat <= -21.5) return 'over Australia';
+    if (lon >= 113.5 && lon < 129 && lat <= -27) return 'over Australia';
+    if (lon >= 113 && lon < 152 && lat <= -35.5) return 'over Australia';
     if (lon >= 122 && lat > -12) return 'over the Timor and Banda Seas';
     if (lon >= 112) return 'over Indonesia';
     if (lon >= 106) return 'near Singapore';
@@ -280,6 +288,18 @@
     return pts;
   }
 
+  /* Farthest the plane may be from the next point of the outbound route and still join it. */
+  var JOIN_MAX_KM = 150;
+
+  function distanceKm(a, b) {
+    var R = 6371;
+    var lat1 = toRad(a.lat), lat2 = toRad(b.lat);
+    var dLat = lat2 - lat1, dLon = toRad(b.lon - a.lon);
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
   /* Dashed planned path from a position to the destination. */
   function remainingPath(legKey, pos, to) {
     var chain = [pos];
@@ -294,6 +314,14 @@
       }
       /* drop the outbound's first point (Auckland) - destination appended below */
       if (chain.length > 1) chain.pop();
+      /* Airborne return flying well off the outbound route (e.g. south of it over
+         Western Australia): do not hook back north to join the old outbound track.
+         Draw a smooth great circle from the plane straight on to Auckland instead.
+         Before departure the plane is at Changi, on the outbound track, so the
+         planned Singapore -> Auckland line is unchanged. */
+      if (chain.length > 1 && distanceKm(pos, chain[1]) > JOIN_MAX_KM) {
+        chain = [pos];
+      }
     } else if (legKey === 'out') {
       for (i = 0; i < PLAN_OUT.length; i++) {
         w = PLAN_OUT[i];
