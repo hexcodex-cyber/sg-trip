@@ -27,14 +27,17 @@ console.log('Mercator projection: airports land where they should');
 (function () {
   var a = T.project(T.AKL.lat, T.AKL.lon);
   var s = T.project(T.SIN.lat, T.SIN.lon);
-  check('AKL x ~ (174.792-96)/84*1600', Math.abs(a.x - 1501.0) < 1.0, a.x);
-  check('SIN x ~ 152.4', Math.abs(s.x - 152.4) < 1.0, s.x);
+  check('AKL x ~ (174.792-96)/87*1600', Math.abs(a.x - 1449.05) < 1.0, a.x);
+  check('SIN x ~ 147.0', Math.abs(s.x - 146.96) < 1.0, s.x);
   check('Singapore is north (smaller y) of Auckland', s.y < a.y);
   check('both inside viewbox', a.x < 1600 && a.y < T.MAP.height && s.x > 0 && s.y > 0 && s.y < T.MAP.height);
   var eqY = T.project(0, 140).y, s10 = T.project(-10, 140).y, s20 = T.project(-20, 140).y;
   check('Mercator: 10-20S spacing wider than 0-10S', (s20 - s10) > (s10 - eqY), (s20 - s10) + ' vs ' + (s10 - eqY));
   check('lat 8N is the top edge', Math.abs(T.project(8, 100).y) < 1e-6);
-  check('lat 45S is the bottom edge', Math.abs(T.project(-45, 100).y - T.MAP.height) < 0.5);
+  check('lat 51.5S is the bottom edge', Math.abs(T.project(-51.5, 100).y - T.MAP.height) < 0.5);
+  check('Stewart Island (-47.3) is inside the map', T.project(-47.3, 167.9).y < T.MAP.height - 20);
+  check('margin east of NZ east coast (178.6E)', T.project(-38, 178.6).x < T.MAP.width - 40);
+  check('margin west of Singapore', T.project(1.364, 103.991).x > 100);
 })();
 
 console.log('Estimated mode (no track.json)');

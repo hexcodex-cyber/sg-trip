@@ -20,7 +20,7 @@
       line-height: 1.3;
       -webkit-text-size-adjust: 100%;
     }
-    .page { -webkit-box-sizing: border-box; box-sizing: border-box; padding: 14px 32px 12px 32px; max-width: 2200px; margin: 0 auto; }
+    .page { -webkit-box-sizing: border-box; box-sizing: border-box; padding: 10px 28px 8px 28px; max-width: 2200px; margin: 0 auto; }
     .top { overflow: hidden; margin-bottom: 10px; border-bottom: 2px solid #f0c75e; padding-bottom: 8px; }
     .brand { float: left; }
     .kicker { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: #f0c75e; }
@@ -32,8 +32,8 @@
     .url { font-family: Arial, Helvetica, sans-serif; font-size: 20px; color: #fff8ec; margin: 0; }
 
     .main { overflow: hidden; }
-    .map-col { float: left; width: 64%; }
-    .side-col { float: right; width: 35%; }
+    .map-col { float: left; width: 52%; }
+    .side-col { float: right; width: 47%; }
 
     .map-card { background: #0f1620; border: 2px solid #5a4460; position: relative; }
     .route-map { position: relative; width: 100%; height: 0; padding-bottom: __ASPECT__%; }
@@ -92,7 +92,7 @@
     .hero { overflow: hidden; margin-bottom: 10px; }
     .hero-status, .hero-count, .hero-clocks {
       -webkit-box-sizing: border-box; box-sizing: border-box;
-      float: left; background: #24182e; border: 1px solid #4a3554; padding: 8px 18px 10px 18px; height: 128px;
+      float: left; background: #24182e; border: 1px solid #4a3554; padding: 8px 18px 10px 18px; height: 112px;
     }
     .hero-status { width: 30%; }
     .hero-count { width: 36%; margin-left: 1%; }
@@ -125,6 +125,12 @@
       .hero-status, .hero-count, .hero-clocks { float: none; width: auto; height: auto; margin: 0 0 8px 0; }
       .hero-big { font-size: 36px; }
       .hero-gold { font-size: 34px; }
+    }
+
+    @media screen and (max-width: 700px) {
+      .route-map svg text { font-size: 58px !important; }
+      .map-badge { font-size: 20px; }
+      .map-legend { font-size: 16px; }
     }
   </style>
 </head>

@@ -6,8 +6,8 @@ The projection constants MUST match status.js (MAP.*).
 """
 import json, math, sys
 
-WEST, EAST = 96.0, 180.0
-SOUTH, NORTH = -45.0, 8.0
+WEST, EAST = 96.0, 183.0
+SOUTH, NORTH = -51.5, 8.0
 W = 1600.0
 
 def merc(lat):
@@ -95,7 +95,7 @@ def main(path):
         x, _ = proj(lon, 0)
         grat.append('M%.1f,0V%.1f' % (x, H))
         labels.append('<text x="%.1f" y="%.1f" font-size="20" text-anchor="middle">%d°E</text>' % (x, 24, lon))
-    for lat in range(-40, 10, 10):
+    for lat in range(-50, 10, 10):
         if lat > NORTH: continue
         _, y = proj(0, lat)
         grat.append('M0,%.1fH%.1f' % (y, W))
