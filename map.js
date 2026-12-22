@@ -67,7 +67,9 @@
     var legend = document.getElementById('map-legend');
     if (legend) {
       legend.innerHTML = (map.track.length > 1 ? '<span class="lg lg-solid"></span> Flown track &nbsp; ' : '') +
-        (map.remaining.length > 1 ? '<span class="lg lg-dash"></span> Planned path to ' + (map.leg === 'out' ? 'Changi' : 'Auckland') : '');
+        (map.remaining.length > 1 ? '<span class="lg lg-dash"></span> Planned path to ' + (map.leg === 'out' ? 'Changi' : 'Auckland') : '') +
+        ((map.track.length > 1 || map.remaining.length > 1) ? ' &nbsp; ' : '') +
+        '<span class="lg lg-star"></span> Starship Flight 16 return &nbsp; <span class="lg lg-star-orbit"></span> Starship overnight orbits';
     }
   }
 
