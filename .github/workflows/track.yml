@@ -11,6 +11,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: pages
@@ -58,10 +59,11 @@ jobs:
         if: github.event_name != 'push'
         run: |
           set -u
-          WINDOW_START=1797939000   # 22 Dec 2026 11:30 UTC = 00:30 NZDT 23 Dec
+          WINDOW_START=1797926400   # 22 Dec 2026 09:00 UTC = 22:00 NZDT 22 Dec
           WINDOW_END=1798012800     # 23 Dec 2026 08:00 UTC = 21:00 NZDT 23 Dec
           DEADLINE=$(( $(date +%s) + 20000 ))   # stay inside the 6 hour job limit
           strip() { python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d.pop('generated',None);[l.pop('fetched',None) for l in d['legs'].values()];print(json.dumps(d,sort_keys=True))" "$1"; }
+          finished=no
           while :; do
             now=$(date +%s)
             if [ "$now" -lt "$WINDOW_START" ] || [ "$now" -gt "$WINDOW_END" ] || [ "$now" -gt "$DEADLINE" ]; then
@@ -79,7 +81,7 @@ jobs:
           sys.exit(0 if done else 1)
           PY
             then
-              echo "SQ 285 has arrived; stopping loop."; break
+              echo "SQ 285 has arrived; stopping loop."; finished=yes; break
             fi
             sleep 300
             cp _site/track.json loop-prev.json
@@ -91,3 +93,10 @@ jobs:
               echo "no change"
             fi
           done
+
+          # Hand over to a fresh run so updates continue past this job's time limit.
+          now=$(date +%s)
+          if [ "$finished" = "no" ] && [ "$now" -ge "$WINDOW_START" ] && [ "$now" -le "$WINDOW_END" ]; then
+            gh workflow run track.yml --ref main && echo "started the next update run" || echo "could not start the next run"
+          fi
+
