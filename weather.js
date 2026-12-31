@@ -1,5 +1,5 @@
 /* Weather panel: live from Open-Meteo (no key, CORS enabled). Falls back to the
-   values checked on 22 Dec 2026 if the request fails. ES5-safe. */
+   values checked on 1 Jan 2027 if the request fails. ES5-safe. */
 (function () {
   'use strict';
 
@@ -78,8 +78,8 @@
       var dl = d.daily;
       if (dl && dl.time) {
         for (var i = 0; i < dl.time.length; i++) {
-          if (dl.time[i] === '2026-12-23') {
-            setText('wx-akl-fc', 'Wed 23 Dec in Auckland: ' + describe(dl.weather_code[i]) +
+          if (dl.time[i] === '2027-01-01') {
+            setText('wx-akl-fc', 'Fri 1 Jan in Auckland: ' + describe(dl.weather_code[i]) +
               ', high ' + deg(dl.temperature_2m_max[i]) + ', low ' + deg(dl.temperature_2m_min[i]));
           }
         }
@@ -90,8 +90,8 @@
 
   function note() {
     if (sinOk && aklOk) setText('wx-src', 'Live weather from Open-Meteo');
-    else if (sinOk || aklOk) setText('wx-src', 'Weather from Open-Meteo; some values from 22 Dec');
-    else setText('wx-src', 'Weather checked 22 Dec, 10:45 pm NZDT');
+    else if (sinOk || aklOk) setText('wx-src', 'Weather from Open-Meteo; some values from 1 Jan');
+    else setText('wx-src', 'Weather checked 1 Jan, 8:30 am NZDT');
   }
 
   function load() { loadSin(); loadAkl(); }

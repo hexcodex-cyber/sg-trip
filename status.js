@@ -1,6 +1,6 @@
 /* Singapore trip status — ES5-safe, no frameworks.
    Times are stored as UTC milliseconds. Display uses fixed offsets
-   for this December 2026 trip: NZDT = UTC+13, SGT = UTC+8.
+   for this December 2026 – January 2027 trip: NZDT = UTC+13, SGT = UTC+8.
 */
 (function (root) {
   'use strict';
@@ -16,12 +16,12 @@
   var ETA       = Date.UTC(2026, 11, 3, 14, 16, 0); /* wheels-down est. 22:16 SGT = 14:16Z (FlightAware, 3 Dec 22:30 NZDT) */
 
   /* Return SQ 285 */
-  var RET_DEP = Date.UTC(2026, 11, 22, 14, 35, 0);  /* 22:35 SGT */
-  var RET_ARR = Date.UTC(2026, 11, 23, 0, 25, 0);   /* 13:25 NZDT */
+  var RET_DEP = Date.UTC(2026, 11, 31, 14, 35, 0);  /* 22:35 SGT 31 Dec 2026 */
+  var RET_ARR = Date.UTC(2027, 0, 1, 0, 25, 0);     /* 13:25 NZDT 1 Jan 2027 */
 
   var STAY_START_SG = { y: 2026, m: 12, d: 3 };
-  var STAY_END_SG   = { y: 2026, m: 12, d: 22 };
-  var STAY_DAYS = 20;
+  var STAY_END_SG   = { y: 2026, m: 12, d: 31 };
+  var STAY_DAYS = 29;
 
   var AKL = { lat: -37.008, lon: 174.792, name: 'Auckland' };
   var SIN = { lat: 1.364, lon: 103.991, name: 'Singapore' };
@@ -238,6 +238,15 @@
     if (data && data.legs) {
       live.out = data.legs.out || null;
       live.ret = data.legs.ret || null;
+      if (live.ret) {
+        var retTimes = live.ret.times || {};
+        var retPoints = live.ret.track || [];
+        if ((retTimes.scheduledGateDeparture && retTimes.scheduledGateDeparture * 1000 !== RET_DEP) ||
+            (retPoints.length && retPoints[0][2] * 1000 < RET_DEP - 12 * 3600000) ||
+            (live.ret.lastFix && live.ret.lastFix.ts * 1000 < RET_DEP - 12 * 3600000)) {
+          live.ret = null; /* cached data from an earlier return flight */
+        }
+      }
       live.generated = (data.generated || 0) * 1000;
     }
   }
@@ -509,10 +518,10 @@
     if (!delayNote) delayNote = leg ? 'On schedule' : '';
     if (cancelled) delayNote = 'Flight cancelled — check with the airline';
 
-    /* pickup: 45–60 minutes after arriving at the gate */
+    /* pickup: 35–45 minutes after arriving at the gate */
     var pickBase = arrGateActual || arrGate;
-    var pickFrom = roundMin(pickBase + 45 * 60000);
-    var pickTo = roundMin(pickBase + 60 * 60000);
+    var pickFrom = roundMin(pickBase + 35 * 60000);
+    var pickTo = roundMin(pickBase + 45 * 60000);
     var pickup = formatTimeAt(pickFrom, NZDT) + ' – ' + formatTimeAt(pickTo, NZDT) + ' NZDT';
 
     var progress = 0;
@@ -537,7 +546,9 @@
     return {
       phase: phase,
       statusText: statusText,
-      headline: landed ? 'The kids are home!' : 'The kids are coming home',
+      headline: landed ? 'Ruth is home!' : 'Ruth is coming home',
+      gates: (leg && leg.gates) || null,
+      aircraft: (leg && leg.aircraft) || null,
       departed: departed,
       landed: landed,
       cancelled: cancelled,
@@ -625,8 +636,8 @@
       home.phase = 'countdown';
       home.headline = 'Coming home';
       home.detail = 'SQ 285 leaves Changi Terminal 3 in ' + formatDuration(E.retDep - now) +
-        ' — ' + formatTimeAt(RET_DEP, SGT) + ' Tuesday 22 December, Singapore time. Lands Auckland ' +
-        formatTimeAt(RET_ARR, NZDT) + ' Wednesday 23 December.';
+        ' — ' + formatTimeAt(RET_DEP, SGT) + ' Thursday 31 December, Singapore time. Lands Auckland ' +
+        formatTimeAt(RET_ARR, NZDT) + ' Friday 1 January 2027.';
     } else if (!retLanded) {
       home.phase = 'airborne';
       home.headline = 'On the way home';
@@ -634,16 +645,16 @@
       home.progress = clamp01((now - E.retDep) / (E.retArr - E.retDep));
       var homeRemain = E.retArr - now;
       var remainText = homeRemain <= 2 * 60000 ? 'Landing shortly' : 'About ' + formatDuration(homeRemain) + ' to landing';
-      home.detail = remainText + '. SQ 285 lands Auckland at ' + formatTimeAt(E.retArr, NZDT) + ' NZDT Wednesday 23 December.';
+      home.detail = remainText + '. SQ 285 lands Auckland at ' + formatTimeAt(E.retArr, NZDT) + ' NZDT Friday 1 January 2027.';
     } else {
       home.phase = 'landed';
       home.headline = 'Back in Auckland';
-      home.detail = 'SQ 285 was due in Auckland at ' + formatTimeAt(RET_ARR, NZDT) + ' NZDT on Wednesday 23 December.';
+      home.detail = 'SQ 285 was due in Auckland at ' + formatTimeAt(RET_ARR, NZDT) + ' NZDT on Friday 1 January 2027.';
     }
 
     var stay = {
       phase: 'upcoming',
-      label: 'Twenty days in Singapore, 3 to 22 December.'
+      label: '29 days in Singapore, 3 to 31 December.'
     };
     if (outLanded && now < E.retDep) {
       stay.phase = 'there';
@@ -654,7 +665,7 @@
       stay.label = 'Day ' + dayNum + ' of ' + STAY_DAYS + ' in Singapore';
     } else if (now >= E.retDep && !retLanded) {
       stay.phase = 'returning';
-      stay.label = 'Heading home after 20 days in Singapore.';
+      stay.label = 'Heading home after 29 days in Singapore.';
     } else if (retLanded && now >= E.retDep) {
       stay.phase = 'home';
       stay.label = 'The Singapore stay has ended — welcome home.';
