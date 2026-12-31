@@ -9,20 +9,20 @@ Plain HTML/CSS and ES5 JavaScript, large high-contrast text, 16:9 friendly for a
 
 ## What it shows
 
-- Headline "The kids are coming home"
+- Headline "Ruth is coming home"
 - Status: Waiting to depart / Departed the gate / In the air / Landed in Auckland, from live flight data when available
 - Countdown to departure before leaving, then to landing while airborne
 - Auckland (NZDT) and Singapore (SGT) clocks
 - Departure and arrival times in both zones
-- Suggested pickup at Auckland International: 45–60 minutes after the (estimated or actual) gate arrival, so it moves if the flight time changes
+- Suggested pickup at Auckland International: 35–45 minutes after the (estimated or actual) gate arrival, so it moves if the flight time changes
 - Real-coastline map (Natural Earth 50m, Web Mercator) of the Singapore → Auckland route: planned route dashed with the plane at Singapore before departure; the real flown track solid with the plane at the latest fix once airborne; full track and plane at Auckland after landing
 - A small note about the earlier outbound flight
 
-No names or ticket numbers are shown.
+Only the first name Ruth is shown; no ticket numbers or booking references are shown.
 
 ## Live data
 
-`.github/workflows/track.yml` runs `tools/fetch_track.py`, which reads FlightAware's public page data for SQ 285 (the return leg is active once the outbound has landed) and publishes the site plus `track.json` to the `gh-pages` branch, which GitHub Pages serves. GitHub only runs the 5-minute schedule every few hours, so during the return window (00:30–21:00 NZDT, 23 Dec) the job keeps running and republishes every 5 minutes until the flight is in. The page reloads `track.json` every minute and reloads itself every 5 minutes.
+`.github/workflows/track.yml` runs `tools/fetch_track.py`, which reads FlightAware's public page data for SQ 285 (the return leg is active once the outbound has landed) and publishes the site plus `track.json` to the `gh-pages` branch, which GitHub Pages serves. GitHub only runs the 5-minute schedule every few hours, so during the return window (through 14:05 NZDT, 1 Jan 2027) the job keeps running and republishes every 5 minutes through that time. The page reloads `track.json` every minute and reloads itself every 5 minutes.
 
 ## Files
 
@@ -31,4 +31,4 @@ No names or ticket numbers are shown.
 - `tools/fetch_track.py`, `tools/publish_gh_pages.sh` – server-side fetch and publish
 - `test-status.js` – `node test-status.js`
 
-22 Dec 2026
+1 Jan 2027

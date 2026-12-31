@@ -54,19 +54,25 @@ jobs:
 
       # GitHub runs scheduled workflows only every few hours, so during the return
       # flight this job keeps going: every 5 minutes it fetches the track again and,
-      # if it changed, republishes track.json to gh-pages. Stops once SQ 285 is in.
+      # if it changed, republishes track.json to gh-pages. Continues through 2:05 pm NZDT.
       - name: Keep updating through the return flight
         if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -u
-          WINDOW_START=1797926400   # 22 Dec 2026 09:00 UTC = 22:00 NZDT 22 Dec
-          WINDOW_END=1798012800     # 23 Dec 2026 08:00 UTC = 21:00 NZDT 23 Dec
+          WINDOW_START=1798725600   # 1 Jan 2027 03:00 NZDT
+          WINDOW_END=1798765500     # 1 Jan 2027 14:05 NZDT
+          DELAY_LIMIT=1798779600    # 1 Jan 2027 18:00 NZDT, only if arrival is delayed
           DEADLINE=$(( $(date +%s) + 20000 ))   # stay inside the 6 hour job limit
           strip() { python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d.pop('generated',None);[l.pop('fetched',None) for l in d['legs'].values()];print(json.dumps(d,sort_keys=True))" "$1"; }
+          publish_track() {
+            ONLY_TRACK=1 bash tools/publish_gh_pages.sh && echo "published updated track.json"
+          }
           finished=no
           while :; do
             now=$(date +%s)
-            if [ "$now" -lt "$WINDOW_START" ] || [ "$now" -gt "$WINDOW_END" ] || [ "$now" -gt "$DEADLINE" ]; then
+            if [ "$now" -lt "$WINDOW_START" ] || [ "$now" -gt "$DELAY_LIMIT" ] || [ "$now" -gt "$DEADLINE" ]; then
               echo "Outside the return window or out of time; stopping loop."; break
             fi
             if python3 - <<'PY'
@@ -77,26 +83,40 @@ jobs:
               sys.exit(1)
           r = (d.get('legs') or {}).get('ret') or {}
           t = r.get('times') or {}
-          done = r.get('status') == 'landed' and (t.get('gateArrivalActual') or (t.get('landingActual') and time.time() - t['landingActual'] > 2 * 3600))
+          # Keep refreshing through 2:05 pm NZDT, and longer only if the flight is delayed.
+          done = time.time() >= 1798765500 and r.get('status') == 'landed' and t.get('gateArrivalActual')
           sys.exit(0 if done else 1)
           PY
             then
-              echo "SQ 285 has arrived; stopping loop."; finished=yes; break
+              echo "Return tracking window finished; stopping loop."; finished=yes; break
             fi
-            sleep 300
+            wait_for=300
+            remaining=$(( WINDOW_END - $(date +%s) ))
+            if [ "$remaining" -gt 0 ] && [ "$remaining" -lt 300 ]; then wait_for=$remaining; fi
+            sleep "$wait_for"
             cp _site/track.json loop-prev.json
             python3 tools/fetch_track.py --prev loop-prev.json --out loop-new.json || true
             if [ -s loop-new.json ] && [ "$(strip loop-new.json)" != "$(strip loop-prev.json)" ]; then
               cp loop-new.json _site/track.json
-              ONLY_TRACK=1 bash tools/publish_gh_pages.sh && echo "published updated track.json" || echo "publish failed"
+              publish_track || { sleep 10; publish_track || echo "publish failed"; }
             else
               echo "no change"
             fi
           done
 
+          if [ "$finished" = "yes" ]; then
+            rm -f loop-new.json
+            cp _site/track.json loop-prev.json
+            python3 tools/fetch_track.py --prev loop-prev.json --out loop-new.json || true
+            if [ -s loop-new.json ]; then
+              cp loop-new.json _site/track.json
+              publish_track || echo "final publish failed"
+            fi
+          fi
+
           # Hand over to a fresh run so updates continue past this job's time limit.
           now=$(date +%s)
-          if [ "$finished" = "no" ] && [ "$now" -ge "$WINDOW_START" ] && [ "$now" -le "$WINDOW_END" ]; then
+          if [ "$finished" = "no" ] && [ "$now" -ge "$WINDOW_START" ] && [ "$now" -le "$DELAY_LIMIT" ]; then
             gh workflow run track.yml --ref main && echo "started the next update run" || echo "could not start the next run"
           fi
 

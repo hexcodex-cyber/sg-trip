@@ -17,13 +17,13 @@ import argparse, json, math, os, sys, time, urllib.request
 UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/124.0 Safari/537.36')
 
-# Epoch seconds (UTC). Outbound: gate dep 04:05Z 3 Dec 2026. Return: SQ285 gate dep 14:35Z 22 Dec 2026.
+# Epoch seconds (UTC). Outbound: gate dep 04:05Z 3 Dec 2026. Return: SQ285 gate dep 14:35Z 31 Dec 2026.
 LEGS = {
     'out': {'idents': ['ANZ280', 'SIA4280'], 'origin': 'NZAA', 'dest': 'WSSS',
             'target': 1796270700, 'active_from': 1796270700 - 4 * 3600,
             'hex': 'c8273f', 'callsign': 'ANZ280'},
     'ret': {'idents': ['SIA285'], 'origin': 'WSSS', 'dest': 'NZAA',
-            'target': 1797950100, 'active_from': 1797950100 - 72 * 3600,  # return dashboard: armed from 19 Dec
+            'target': 1798727700, 'active_from': 1798727700 - 72 * 3600,
             'hex': None, 'callsign': 'SIA285'},
 }
 LEG_ORDER = ['out', 'ret']
@@ -56,6 +56,7 @@ def fa_flight(ident, cfg):
     j = html.find('{', i)
     obj, _ = json.JSONDecoder().raw_decode(html[j:])
     best = None
+    best_delta = None
     for fl in obj.get('flights', {}).values():
         try:
             if fl['origin']['icao'] != cfg['origin'] or fl['destination']['icao'] != cfg['dest']:
@@ -63,8 +64,10 @@ def fa_flight(ident, cfg):
             sched = (fl.get('gateDepartureTimes') or {}).get('scheduled') or (fl.get('takeoffTimes') or {}).get('scheduled')
             if sched is None or abs(sched - cfg['target']) > 12 * 3600:
                 continue
-            best = fl
-            break
+            delta = abs(sched - cfg['target'])
+            if best is None or delta < best_delta:
+                best = fl
+                best_delta = delta
         except (KeyError, TypeError):
             continue
     if not best:
@@ -135,6 +138,15 @@ def from_flightaware(cfg, now):
                 'scheduledGateArrival': ga.get('scheduled'),
             },
             'cancelled': bool(fl.get('cancelled')),
+            'flightId': fl.get('flightId'),
+            'aircraft': {
+                'type': (fl.get('aircraft') or {}).get('type') or fl.get('aircraftType'),
+                'registration': (fl.get('aircraft') or {}).get('tail'),
+            },
+            'gates': {
+                'origin': (fl.get('origin') or {}).get('gate'),
+                'destination': (fl.get('destination') or {}).get('gate'),
+            },
             'heading': hdg, 'altitude': fl.get('altitude'), 'groundspeed': fl.get('groundspeed'),
             'track': pts,
         }
@@ -147,6 +159,8 @@ def from_flightaware(cfg, now):
 def from_adsb(cfg, prev_leg, now):
     """Append a single latest fix from a public ADS-B API to the known track."""
     urls = []
+    if cfg['callsign'] == 'SIA285' and not (cfg['target'] - 3600 <= now <= cfg['target'] + 18 * 3600):
+        raise RuntimeError('adsb.lol: outside this flight window')
     if cfg.get('hex'):
         urls.append('https://api.adsb.lol/v2/hex/%s' % cfg['hex'])
     urls.append('https://api.adsb.lol/v2/callsign/%s' % cfg['callsign'])
@@ -188,10 +202,18 @@ def main():
     key = active_leg(now, legs)
     cfg = LEGS[key]
     old = legs.get(key)
+    discarded = False
+    if old and key == 'ret':
+        previous_dep = (old.get('times') or {}).get('scheduledGateDeparture')
+        if previous_dep != cfg['target']:
+            # Never reuse a previous day's landed status or track.
+            legs.pop(key, None)
+            old = None
+            discarded = True
 
     changed = False
     msg = ''
-    if old and old.get('status') == 'landed' and old.get('times', {}).get('landingActual') and \
+    if old and not (key == 'ret' and now <= 1798765500) and old.get('status') == 'landed' and old.get('times', {}).get('landingActual') and \
             (old.get('times', {}).get('gateArrivalActual') or now - old['times']['landingActual'] > 2 * 3600):
         msg = 'leg %s already landed; idle' % key
     else:
@@ -207,11 +229,20 @@ def main():
             except Exception as e2:
                 msg += '; %s' % e2
         if new:
+            if key == 'ret':
+                if old and new.get('source') == 'FlightAware' and not new.get('track') and old.get('track'):
+                    new['track'] = old['track']
+                    if old.get('lastFix'):
+                        new['lastFix'] = old['lastFix']
+                aircraft = new.setdefault('aircraft', {'type': 'A388', 'registration': None})
+                if not aircraft.get('registration'):
+                    aircraft['registration'] = '9V-SKT'  # Public Flightradar24 listing for SQ285 departing 31 Dec 2026
+                    aircraft['registrationSource'] = 'Flightradar24'
             legs[key] = new
             changed = True
 
     out = {'version': 1, 'generated': now, 'activeLeg': key, 'legs': legs}
-    if changed or not os.path.exists(a.out):
+    if changed or discarded or not os.path.exists(a.out):
         with open(a.out, 'w') as f:
             json.dump(out, f, separators=(',', ':'))
     print(msg)

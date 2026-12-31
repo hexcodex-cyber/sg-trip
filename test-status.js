@@ -68,16 +68,16 @@ console.log('Stay, return and home');
 (function () {
   T.setTrack(null);
   eq('6 Dec is day 4', T.getStatus(Z(6, 8, 0)).stay.day, 4);
-  eq('22 Dec is day 20', T.getStatus(Z(22, 8, 0)).stay.day, 20);
-  var r = T.getStatus(Z(22, 18, 0));
+  eq('31 Dec is day 29', T.getStatus(Z(31, 8, 0)).stay.day, 29);
+  var r = T.getStatus(Z(31, 18, 0));
   eq('return airborne', r.home.phase, 'airborne');
   eq('stay returning', r.stay.phase, 'returning');
-  var m = T.getMapState(Z(22, 18, 0));
+  var m = T.getMapState(Z(31, 18, 0));
   eq('map return leg', m.leg, 'ret');
   eq('return airborne_home', m.phase, 'airborne_home');
-  var h = T.getStatus(Z(23, 1, 0));
+  var h = T.getStatus(Z(32, 1, 0));
   eq('back in Auckland', h.home.headline, 'Back in Auckland');
-  eq('home map at_akl', T.getMapState(Z(23, 1, 0)).phase, 'at_akl');
+  eq('home map at_akl', T.getMapState(Z(32, 1, 0)).phase, 'at_akl');
 })();
 
 console.log('Live mode with the real fetched track (fixture)');
@@ -126,9 +126,9 @@ console.log('Live mode with the real fetched track (fixture)');
 
 console.log('Return dashboard');
 (function () {
-  var base = JSON.parse(fs.readFileSync('/tmp/track-ret.json', 'utf8'));
+  var base = JSON.parse(fs.readFileSync(__dirname + '/tests/fixture-return.json', 'utf8'));
   T.setTrack(base);
-  var now = Date.UTC(2026, 11, 22, 9, 35, 0); /* 22:35 NZDT 22 Dec */
+  var now = Date.UTC(2026, 11, 31, 9, 35, 0); /* 22:35 NZDT 31 Dec */
   var r = T.getReturn(now);
   eq('waiting phase', r.phase, 'waiting');
   eq('waiting status', r.statusText, 'Waiting to depart');
@@ -138,7 +138,7 @@ console.log('Return dashboard');
   eq('dep NZDT', r.depNZDT, '3:35 am NZDT');
   eq('arr NZDT', r.arrNZDT, '1:25 pm NZDT');
   eq('arr SGT', r.arrSGT, '8:25 am SGT');
-  eq('pickup window', r.pickup, '2:10 pm – 2:25 pm NZDT');
+  eq('pickup window', r.pickup, '2:00 pm – 2:10 pm NZDT');
   eq('on schedule', r.delayNote, 'On schedule');
   var m = T.getMapState(now);
   eq('map shows return leg', m.leg, 'ret');
@@ -152,21 +152,21 @@ console.log('Return dashboard');
   /* airborne, delayed arrival by 30 min */
   var air = JSON.parse(JSON.stringify(base));
   air.legs.ret.status = 'airborne';
-  air.legs.ret.times.gateDepartureActual = 1797950100 + 600;
-  air.legs.ret.times.takeoff = 1797950700;
-  air.legs.ret.times.landing = 1797984900 + 1800;
-  air.legs.ret.times.gateArrival = 1797985500 + 1800;
+  air.legs.ret.times.gateDepartureActual = 1798727700 + 600;
+  air.legs.ret.times.takeoff = 1798728300;
+  air.legs.ret.times.landing = 1798762500 + 1800;
+  air.legs.ret.times.gateArrival = 1798763100 + 1800;
   air.legs.ret.heading = 130;
-  air.legs.ret.track = [[1.3, 104.2, 1797951000], [-5.0, 119.5, 1797960000], [-10.0, 130.0, 1797969000]];
-  air.legs.ret.lastFix = { lat: -10.0, lon: 130.0, ts: 1797969000 };
+  air.legs.ret.track = [[1.3, 104.2, 1798728600], [-5.0, 119.5, 1798737600], [-10.0, 130.0, 1798746600]];
+  air.legs.ret.lastFix = { lat: -10.0, lon: 130.0, ts: 1798746600 };
   T.setTrack(air);
-  var t2 = 1797969100 * 1000;
+  var t2 = 1798746700 * 1000;
   var r2 = T.getReturn(t2);
   eq('airborne phase', r2.phase, 'airborne');
   eq('airborne status', r2.statusText, 'In the air');
   eq('countdown to landing', r2.countdownLabel, 'Lands in');
   eq('arrival shifted', r2.arrNZDT, '1:55 pm NZDT');
-  eq('pickup shifted', r2.pickup, '2:40 pm – 2:55 pm NZDT');
+  eq('pickup shifted', r2.pickup, '2:30 pm – 2:40 pm NZDT');
   check('delay note mentions later arrival', r2.delayNote.indexOf('later') >= 0, r2.delayNote);
   var m2 = T.getMapState(t2);
   eq('map live source', m2.source, 'live');
@@ -177,16 +177,16 @@ console.log('Return dashboard');
   /* landed */
   var ld = JSON.parse(JSON.stringify(air));
   ld.legs.ret.status = 'landed';
-  ld.legs.ret.times.landingActual = 1797984900 + 1200;
-  ld.legs.ret.times.landing = 1797984900 + 1200;
-  ld.legs.ret.times.gateArrivalActual = 1797985500 + 1200;
-  ld.legs.ret.times.gateArrival = 1797985500 + 1200;
+  ld.legs.ret.times.landingActual = 1798762500 + 1200;
+  ld.legs.ret.times.landing = 1798762500 + 1200;
+  ld.legs.ret.times.gateArrivalActual = 1798763100 + 1200;
+  ld.legs.ret.times.gateArrival = 1798763100 + 1200;
   T.setTrack(ld);
-  var r3 = T.getReturn((1797985500 + 2400) * 1000);
+  var r3 = T.getReturn((1798763100 + 2400) * 1000);
   eq('landed phase', r3.phase, 'landed');
-  eq('landed headline', r3.headline, 'The kids are home!');
-  eq('pickup from actual gate arrival', r3.pickup, '2:30 pm – 2:45 pm NZDT');
-  var m3 = T.getMapState((1797985500 + 2400) * 1000);
+  eq('landed headline', r3.headline, 'Ruth is home!');
+  eq('pickup from actual gate arrival', r3.pickup, '2:20 pm – 2:30 pm NZDT');
+  var m3 = T.getMapState((1798763100 + 2400) * 1000);
   eq('landed map phase', m3.phase, 'at_akl');
   check('landed plane at Auckland', Math.abs(m3.lat - T.AKL.lat) < 1e-9);
   T.setTrack(null);
@@ -195,7 +195,7 @@ console.log('Return dashboard');
 console.log('Airborne return south of the outbound route: planned path goes on to Auckland, no hook north');
 (function () {
   var data;
-  try { data = JSON.parse(fs.readFileSync('/tmp/track-ret.json', 'utf8')); } catch (e) { data = {}; }
+  try { data = JSON.parse(fs.readFileSync(__dirname + '/tests/fixture-return.json', 'utf8')); } catch (e) { data = {}; }
   if (!data.legs || !(data.legs.out && data.legs.out.track && data.legs.out.track.length > 1)) {
     /* Build an airborne return fixture from the outbound fixture. */
     data = JSON.parse(fs.readFileSync(__dirname + '/tests/fixture-track.json', 'utf8'));
@@ -206,12 +206,12 @@ console.log('Airborne return south of the outbound route: planned path goes on t
   live.legs.ret.status = 'airborne';
   live.legs.ret.heading = 133;
   /* Real SQ 285 positions, 23 Dec 2026: south-east over Western Australia, ~1100 km south of the outbound track. */
-  live.legs.ret.track = [[1.362, 103.999, 1797952025], [-8.867, 115.273, 1797959133], [-15.263, 121.693, 1797962925],
-    [-18.349, 125.1, 1797964783], [-20.572, 127.659, 1797966134]];
-  live.legs.ret.lastFix = { lat: -20.572, lon: 127.659, ts: 1797966134 };
+  live.legs.ret.track = [[1.362, 103.999, 1798729625], [-8.867, 115.273, 1798736733], [-15.263, 121.693, 1798740525],
+    [-18.349, 125.1, 1798742383], [-20.572, 127.659, 1798743734]];
+  live.legs.ret.lastFix = { lat: -20.572, lon: 127.659, ts: 1798743734 };
   live.legs.ret.times = live.legs.ret.times || {};
   T.setTrack(live);
-  var m = T.getMapState((1797966134 + 120) * 1000);
+  var m = T.getMapState((1798743734 + 120) * 1000);
   eq('airborne return leg', m.leg, 'ret');
   eq('airborne return phase', m.phase, 'airborne_home');
   var rem = m.remaining;
@@ -235,12 +235,63 @@ console.log('Airborne return south of the outbound route: planned path goes on t
   pre.legs.ret = {};
   pre.legs.out.status = 'landed';
   T.setTrack(pre);
-  var mp = T.getMapState(Date.UTC(2026, 11, 22, 9, 35, 0));
+  var mp = T.getMapState(Date.UTC(2026, 11, 31, 9, 35, 0));
   eq('pre-departure phase', mp.phase, 'at_sin');
   var north = -90;
   for (i = 0; i < mp.remaining.length; i++) if (mp.remaining[i].lat > north) north = mp.remaining[i].lat;
   check('pre-departure planned route still follows outbound track via northern Australia', mp.remaining.length > 100 && north > -1.5, mp.remaining.length + ' ' + north);
   T.setTrack(null);
+})();
+
+console.log('Ruth flight: 31 Dec 2026 departure, 1 Jan 2027 arrival');
+(function () {
+  var current = JSON.parse(fs.readFileSync(__dirname + '/tests/fixture-current-return.json', 'utf8'));
+  T.setTrack(current);
+  var now = (current.legs.ret.lastFix.ts + 60) * 1000;
+  var r = T.getReturn(now);
+  eq('Ruth departure exact time', T.RET_DEP, Date.parse('2026-12-31T22:35:00+08:00'));
+  eq('Ruth arrival exact time', T.RET_ARR, Date.parse('2027-01-01T13:25:00+13:00'));
+  eq('Ruth headline', r.headline, 'Ruth is coming home');
+  eq('Ruth airborne', r.phase, 'airborne');
+  eq('Ruth departure date', r.depDay, 'Thu 31 Dec (Singapore) · Fri 1 Jan (Auckland)');
+  eq('Ruth arrival date', r.arrDay, 'Fri 1 Jan (Auckland) · Fri 1 Jan (Singapore)');
+  eq('Ruth current estimated gate', r.arrNZDT, '1:10 pm NZDT');
+  eq('Ruth current pickup', r.pickup, '1:45 pm – 1:55 pm NZDT');
+  eq('Ruth departure gate', r.gates.origin, 'B2');
+  eq('Ruth arrival gate', r.gates.destination, '16');
+  eq('Ruth aircraft registration', r.aircraft.registration, '9V-SKT');
+  var m = T.getMapState(now);
+  eq('Ruth live map', m.source, 'live');
+  eq('Ruth actual track count', m.track.length, current.legs.ret.track.length);
+  check('Ruth track starts in Singapore', Math.abs(m.track[0].lon - 104) < 0.1);
+
+  T.setTrack(null);
+  var schedule = T.getReturn(T.RET_DEP - 60000);
+  eq('Ruth scheduled fallback headline', schedule.headline, 'Ruth is coming home');
+  var old = {
+    legs: {
+      out: current.legs.out,
+      ret: {
+        status: 'landed',
+        times: { scheduledGateDeparture: Date.UTC(2026, 11, 22, 14, 35) / 1000, landingActual: Date.UTC(2026, 11, 23, 0, 19) / 1000 },
+        track: [[1.362, 103.999, Date.UTC(2026, 11, 22, 15, 0) / 1000]],
+        lastFix: { lat: -37, lon: 174.8, ts: Date.UTC(2026, 11, 23, 0, 19) / 1000 }
+      }
+    }
+  };
+  T.setTrack(old);
+  var ignored = T.getReturn(now);
+  eq('ignore previous landed flight', ignored.hasLive, false);
+  eq('old flight cache uses current schedule', T.getMapState(now).source, 'estimated');
+  eq('old flight cache is not landed', ignored.landed, false);
+  T.setTrack(null);
+
+  ['index.html', 'tools/index.template.html', 'status.js', 'map.js', 'weather.js', 'fit.js'].forEach(function (name) {
+    var content = fs.readFileSync(__dirname + '/' + name, 'utf8');
+    check(name + ' has no Starship overlay', !/starship|spacex|lg-star|ss-label|closest 8:07/i.test(content));
+    check(name + ' has no previous passenger headline', !/The kids are (coming )?home/i.test(content));
+  });
+  check('Starship generator removed', !fs.existsSync(__dirname + '/tools/make_starship_svg.py'));
 })();
 
 console.log('');
